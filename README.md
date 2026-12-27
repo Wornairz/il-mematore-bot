@@ -1,0 +1,81 @@
+# Il Mematore bot
+
+A Telegram bot to find and make memes, just by writing to it: no commands to learn.
+
+- "the one with the guy sweating in front of two buttons" shows you the memes that match.
+- "on Drake, no to the gym, yes to the couch" makes the meme.
+- Send one or more photos and say what to do with them: "put his face on Drake", "put her next to it".
+
+The bot is a client of [Il Mematore](https://github.com/Wornairz/Il-Mematore), the MCP server that searches the memes and draws them. What lives here is the Telegram side and the model that understands the requests (Claude, through [Pydantic AI](https://ai.pydantic.dev)).
+
+```
+Telegram  <->  bot (+ Claude)  <->  Il Mematore server  <->  meme-dataset
+```
+
+It asks Telegram for new messages (long polling), so it runs on any computer with no public address. It answers as long as it is running.
+
+## Setup
+
+1. Install [Il Mematore](https://github.com/Wornairz/Il-Mematore#installation) and check that its search works. Photos need a version of the server whose `render_meme` takes `images` and `extra_picture`.
+2. Install the bot next to it:
+
+   ```bash
+   git clone https://github.com/Wornairz/il-mematore-bot.git
+   cd il-mematore-bot
+   python3 -m venv .venv
+   source .venv/bin/activate            # on Windows: .venv\Scripts\activate
+   pip install -r requirements.txt
+   cp .env.example .env
+   ```
+
+3. Fill in `.env`: the token from [@BotFather](https://t.me/BotFather), an API key from the [Claude Console](https://platform.claude.com) and where the server is.
+4. Start it:
+
+   ```bash
+   python -m bot
+   ```
+
+The bot starts its own copy of the server, which takes a few GB of memory. If you already run one with `--http`, point `MEMATORE_URL` to it instead.
+
+## Settings
+
+| Variable | Default | |
+|---|---|---|
+| `TELEGRAM_BOT_TOKEN` | | required |
+| `ANTHROPIC_API_KEY` | | required with a Claude model |
+| `MEMATORE_DIR` | `../Il-Mematore` | the folder of the server |
+| `MEMATORE_PYTHON` | `.venv` inside it | the Python with the server's dependencies |
+| `MEMATORE_URL` | | a server already running, instead of the two above |
+| `MEMATORE_MODEL` | `anthropic:claude-haiku-5-5` | such as `anthropic:claude-sonnet-5-6` |
+| `ALLOWED_USERS` | everybody | Telegram ids or usernames, separated by commas |
+| `DAILY_LIMIT` | 50 | requests each person can make in a day |
+
+## Cost and access
+
+Every request is paid for on your API account, and anybody who finds the bot's name can write to it. Set `ALLOWED_USERS` to keep it among friends, and a spending limit in the Claude Console.
+
+## What it keeps
+
+Only in memory, until it is restarted: the last 6 requests and 8 photos of each chat. Photos are never written to disk. To understand a request, the text and a small copy of the photos are sent to the model's API.
+
+The bot works in private chats only.
+
+## Code
+
+| File | What it does |
+|---|---|
+| `bot/telegram.py` | messages, photos, albums, who can use it |
+| `bot/agent.py` | the model, its instructions and the server's tools |
+| `bot/chats.py` | what is remembered of each chat |
+| `bot/photos.py` | the photos sent in chat |
+| `bot/config.py` | the settings |
+
+The model never handles files or addresses: it names the photos of the chat (`photo:1`), and the bot puts their content into the call to the server. Anything else it tries to pass as a picture is refused, so that nobody can make the server read a file of the computer it runs on.
+
+## Tests
+
+```bash
+pytest
+```
+
+They need no token, no key and no server: Telegram, the model and Il Mematore are replaced by stand-ins.
