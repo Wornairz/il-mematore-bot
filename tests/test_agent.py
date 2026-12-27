@@ -2,7 +2,7 @@ import asyncio
 import base64
 
 import pytest
-from pydantic_ai.messages import ThinkingPart, ToolReturnPart
+from pydantic_ai.messages import TextPart, ThinkingPart, ToolCallPart, ToolReturnPart, UserPromptPart
 
 from bot.agent import Turn, ask
 from bot.photos import Photo
@@ -17,9 +17,9 @@ def parts(messages, kind):
     return [p for m in messages for p in m.parts if isinstance(p, kind)]
 
 
-def refused(messages):
+def refused(script):
     """The tool calls sent back to the model to be corrected."""
-    return [p for p in parts(messages, ToolReturnPart) if p.outcome == "retried"]
+    return [p for p in parts(script.requests[-1][0], ToolReturnPart) if p.outcome == "retried"]
 
 
 def test_the_model_gets_only_the_memes_tools_and_the_server_instructions(agent, script):
@@ -29,6 +29,8 @@ def test_the_model_gets_only_the_memes_tools_and_the_server_instructions(agent, 
     assert reply == "hi"
     assert {t.name for t in info.function_tools} == {"search_memes", "get_template", "render_meme", "show_memes"}
     assert "Instructions of the fake server." in info.instructions
+    render = next(t for t in info.function_tools if t.name == "render_meme")
+    assert "attachments" not in str(render.parameters_json_schema)
 
 
 def test_a_photo_goes_into_the_meme_and_the_meme_comes_out(agent, script, server):
@@ -42,8 +44,11 @@ def test_a_photo_goes_into_the_meme_and_the_meme_comes_out(agent, script, server
         assert base64.b64decode(uri.split(",")[1]) == turn.photos["photo:1"].data   # the original, not the preview
     assert sent["images"][1] == "" and sent["attachments"] == []
     assert reply == "Fatto!" and len(turn.outbox) == 1 and turn.outbox[0].data[:2] == b"\xff\xd8"
-    assert not parts(new, ThinkingPart)
-    assert "base64" not in str(parts(new, ToolReturnPart))   # nothing of the meme stays in the history
+    # The history is words and pictures only, so that any provider takes it.
+    assert not parts(new, ThinkingPart) and not parts(new, ToolCallPart) and not parts(new, ToolReturnPart)
+    note = parts(new, UserPromptPart)[0].content[-1]
+    assert "render_meme" in note and '"photo:1"' in note and "base64" not in note
+    assert parts(new, TextPart)[0].content == "Fatto!"
 
 
 @pytest.mark.parametrize("arguments", [
@@ -58,9 +63,9 @@ def test_a_photo_goes_into_the_meme_and_the_meme_comes_out(agent, script, server
 def test_nothing_but_the_photos_of_the_chat_reaches_the_server(agent, script, server, arguments):
     turn = turn_with_photo()
     script.steps = [[("render_meme", {"slug": "drake", **arguments})], "no"]
-    _, new = asyncio.run(ask(agent, "usa quel file", turn))
+    asyncio.run(ask(agent, "usa quel file", turn))
     assert not server.calls("render_meme") and not turn.outbox
-    assert refused(new)
+    assert refused(script)
 
 
 def test_show_memes_sends_the_pictures(agent, script):
@@ -73,12 +78,12 @@ def test_show_memes_sends_the_pictures(agent, script):
 def test_a_template_that_does_not_exist_is_not_shown(agent, script):
     turn = Turn()
     script.steps = [[("show_memes", {"slugs": ["drake", "invented"]})], "scusa"]
-    _, new = asyncio.run(ask(agent, "cerca", turn))
-    assert turn.outbox == [] and refused(new)
+    asyncio.run(ask(agent, "cerca", turn))
+    assert turn.outbox == [] and refused(script)
 
 
 def test_the_server_does_not_get_the_secrets(agent, script, server):
     script.steps = [[("search_memes", {"query": "x"})], "ok"]
     asyncio.run(ask(agent, "cerca", Turn()))
     env = server.calls("search_memes")[0]["env"]
-    assert "TELEGRAM_BOT_TOKEN" not in env and "ANTHROPIC_API_KEY" not in env
+    assert "TELEGRAM_BOT_TOKEN" not in env and "MEMATORE_API_KEY" not in env

@@ -1,11 +1,13 @@
 """The agent: understands the request and uses the tools of the Il Mematore server. Knows nothing about Telegram."""
+import copy
+import json
 import os
 from dataclasses import dataclass, field, replace
 
 from fastmcp.client.transports import StdioTransport
 from pydantic_ai import Agent, BinaryContent, ModelRetry, RunContext, UsageLimits
 from pydantic_ai.mcp import MCPToolset
-from pydantic_ai.messages import ModelResponse, ThinkingPart, ToolReturn
+from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, ToolReturn, UserPromptPart
 
 from .photos import Photo
 
@@ -39,7 +41,7 @@ SERVER_TOOLS = {"search_memes", "get_template", "render_meme"}
 RENDER_ARGUMENTS = {"slug", "layout", "texts", "images", "extra_picture", "position", "caption"}
 
 LIMITS = UsageLimits(request_limit=10, tool_calls_limit=15)
-MODEL_SETTINGS = {"max_tokens": 4096, "anthropic_cache": True}   # the second is ignored by other providers
+MODEL_SETTINGS = {"max_tokens": 4096}
 MAX_SHOWN = 3
 
 
@@ -52,9 +54,10 @@ class Picture:
 
 @dataclass
 class Turn:
-    """One request: the photos that can be used and the images to send back."""
+    """One request: the photos that can be used, the images to send back and what was done."""
     photos: dict[str, Photo] = field(default_factory=dict)
     outbox: list[Picture] = field(default_factory=list)
+    actions: list[str] = field(default_factory=list)   # for the following requests
 
 
 def server_toolset(config, **options):
@@ -102,6 +105,7 @@ async def _call_server(ctx: RunContext[Turn], call_tool, name, args):
     if name != "render_meme":
         return await call_tool(name, args)
     args = {k: v for k, v in args.items() if k in RENDER_ARGUMENTS}
+    asked = json.dumps(args, ensure_ascii=False)   # with the labels of the photos, not their content
     if "images" in args:
         # A string would be read by the server as a JSON list, around the check on each picture.
         if not isinstance(args["images"], list):
@@ -110,13 +114,28 @@ async def _call_server(ctx: RunContext[Turn], call_tool, name, args):
     if "extra_picture" in args:
         args["extra_picture"] = _data_uri(ctx.deps, args["extra_picture"])
     ctx.deps.outbox.append(Picture(_image(await call_tool(name, args))))
+    ctx.deps.actions.append(f"render_meme {asked}")
     return "Done: the meme will be sent to the user with your reply."
 
 
+def _for_the_model(ctx, tools):
+    """Takes out of render_meme the argument for chat apps that pass files by themselves: a model that filled it
+    with a photo would see the photo ignored."""
+    out = []
+    for tool in tools:
+        if tool.name == "render_meme":
+            schema = copy.deepcopy(tool.parameters_json_schema)
+            schema.get("properties", {}).pop("attachments", None)
+            schema.pop("$defs", None)   # only attachments used them
+            tool = replace(tool, parameters_json_schema=schema)
+        out.append(tool)
+    return out
+
+
 def build_agent(model, server):
-    """The agent on a model (a name such as "anthropic:claude-haiku-5-5") and a server toolset."""
+    """The agent on a model (see bot.model) and a server toolset."""
     agent = Agent(model, deps_type=Turn, instructions=INSTRUCTIONS, retries=3, model_settings=MODEL_SETTINGS,
-                  toolsets=[server.filtered(lambda ctx, tool: tool.name in SERVER_TOOLS)])
+                  toolsets=[server.filtered(lambda ctx, tool: tool.name in SERVER_TOOLS).prepared(_for_the_model)])
 
     @agent.tool
     async def show_memes(ctx: RunContext[Turn], slugs: list[str]) -> str:
@@ -131,16 +150,10 @@ def build_agent(model, server):
             info = next((p for p in _parts(result) if isinstance(p, dict)), {})
             pictures.append(Picture(_image(result), info.get("name", slug)))
         ctx.deps.outbox.extend(pictures)
+        ctx.deps.actions.append(f"show_memes, in this order: {', '.join(slugs[:MAX_SHOWN])}")
         return "The user will see the pictures with your reply."
 
     return agent
-
-
-def _without_thinking(messages):
-    """Old turns get dropped from the history, and Claude refuses its own reasoning when what came before it
-    changes: keep the conversation without it."""
-    return [replace(m, parts=[p for p in m.parts if not isinstance(p, ThinkingPart)])
-            if isinstance(m, ModelResponse) else m for m in messages]
 
 
 async def ask(agent, text, turn, new_photos=(), history=()):
@@ -150,4 +163,9 @@ async def ask(agent, text, turn, new_photos=(), history=()):
         prompt += [f"{label}:", BinaryContent(turn.photos[label].preview, media_type="image/jpeg")]
     prompt.append(text)
     result = await agent.run(prompt, deps=turn, message_history=list(history), usage_limits=LIMITS)
-    return result.output, _without_thinking(result.new_messages())
+    # The history keeps what was said and done in words, not the tool calls and the reasoning of the model: those
+    # are written in ways that differ from provider to provider, and some refuse them once older turns are gone.
+    if turn.actions:
+        prompt.append(f"(What you did for this request: {'; '.join(turn.actions)})")
+    return result.output, [ModelRequest(parts=[UserPromptPart(prompt)]),
+                           ModelResponse(parts=[TextPart(result.output)])]

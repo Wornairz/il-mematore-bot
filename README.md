@@ -6,10 +6,10 @@ A Telegram bot to find and make memes, just by writing to it: no commands to lea
 - "on Drake, no to the gym, yes to the couch" makes the meme.
 - Send one or more photos and say what to do with them: "put his face on Drake", "put her next to it".
 
-The bot is a client of [Il Mematore](https://github.com/Wornairz/Il-Mematore), the MCP server that searches the memes and draws them. What lives here is the Telegram side and the model that understands the requests (Claude, through [Pydantic AI](https://ai.pydantic.dev)).
+The bot is a client of [Il Mematore](https://github.com/Wornairz/Il-Mematore), the MCP server that searches the memes and draws them. What lives here is the Telegram side and the part that understands the requests, with a language model of any provider (through [Pydantic AI](https://ai.pydantic.dev)).
 
 ```
-Telegram  <->  bot (+ Claude)  <->  Il Mematore server  <->  meme-dataset
+Telegram  <->  bot (+ model)  <->  Il Mematore server  <->  meme-dataset
 ```
 
 It asks Telegram for new messages (long polling), so it runs on any computer with no public address. It answers as long as it is running.
@@ -28,7 +28,7 @@ It asks Telegram for new messages (long polling), so it runs on any computer wit
    cp .env.example .env
    ```
 
-3. Fill in `.env`: the token from [@BotFather](https://t.me/BotFather), an API key from the [Claude Console](https://platform.claude.com) and where the server is.
+3. Fill in `.env`: the token from [@BotFather](https://t.me/BotFather), the model and its API key, and where the server is.
 4. Start it:
 
    ```bash
@@ -42,17 +42,22 @@ The bot starts its own copy of the server, which takes a few GB of memory. If yo
 | Variable | Default | |
 |---|---|---|
 | `TELEGRAM_BOT_TOKEN` | | required |
-| `ANTHROPIC_API_KEY` | | required with a Claude model |
+| `MEMATORE_MODEL` | | required: `provider:model` |
+| `MEMATORE_API_KEY` | | the key of that provider |
+| `MEMATORE_BASE_URL` | the provider's | a server of your own, or a compatible one |
 | `MEMATORE_DIR` | `../Il-Mematore` | the folder of the server |
 | `MEMATORE_PYTHON` | `.venv` inside it | the Python with the server's dependencies |
 | `MEMATORE_URL` | | a server already running, instead of the two above |
-| `MEMATORE_MODEL` | `anthropic:claude-haiku-5-5` | such as `anthropic:claude-sonnet-5-6` |
 | `ALLOWED_USERS` | everybody | Telegram ids or usernames, separated by commas |
 | `DAILY_LIMIT` | 50 | requests each person can make in a day |
 
+## The model
+
+Any provider that Pydantic AI supports, chosen with `MEMATORE_MODEL`: the libraries of OpenAI (and the APIs compatible with it), Anthropic, Google, Mistral and Groq are installed; for another one add its extra in `requirements.txt`. The model has to handle tool calls and images. A small, cheap one is a good start.
+
 ## Cost and access
 
-Every request is paid for on your API account, and anybody who finds the bot's name can write to it. Set `ALLOWED_USERS` to keep it among friends, and a spending limit in the Claude Console.
+With a paid provider every request is charged to your account, and anybody who finds the bot's name can write to it. Set `ALLOWED_USERS` to keep it among friends, and a spending limit with the provider.
 
 ## What it keeps
 
@@ -65,7 +70,8 @@ The bot works in private chats only.
 | File | What it does |
 |---|---|
 | `bot/telegram.py` | messages, photos, albums, who can use it |
-| `bot/agent.py` | the model, its instructions and the server's tools |
+| `bot/agent.py` | the instructions of the model and the server's tools |
+| `bot/model.py` | the model of the provider you chose |
 | `bot/chats.py` | what is remembered of each chat |
 | `bot/photos.py` | the photos sent in chat |
 | `bot/config.py` | the settings |

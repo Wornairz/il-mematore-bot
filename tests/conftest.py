@@ -60,7 +60,7 @@ def server(tmp_path, monkeypatch):
     server = Server(tmp_path)
     monkeypatch.setenv("FAKE_LOG", str(server.log))
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:secret")
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "secret")
+    monkeypatch.setenv("MEMATORE_API_KEY", "secret")
     return server
 
 

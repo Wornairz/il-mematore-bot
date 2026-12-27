@@ -4,10 +4,10 @@ import logging
 from contextlib import suppress
 
 from dotenv import load_dotenv
-from pydantic_ai.exceptions import UserError
 
 from .agent import build_agent, server_toolset
 from .config import Config
+from .model import build_model
 from .telegram import run
 
 log = logging.getLogger("bot")
@@ -22,9 +22,10 @@ async def main():
     config = Config.from_env()
     server = server_toolset(config)
     try:
-        agent = build_agent(config.model, server)
-    except UserError as e:   # such as a missing API key
+        model = build_model(config.model, config.api_key, config.base_url)
+    except ValueError as e:   # such as a missing key, or a provider that does not exist
         raise SystemExit(str(e)) from None
+    agent = build_agent(model, server)
     log.info("Starting the Il Mematore server. The first time it takes a few minutes.")
     async with server:
         # Fail now if it does not work, and have the search ready before the first message.
