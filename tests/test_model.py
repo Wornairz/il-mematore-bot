@@ -36,3 +36,10 @@ def test_the_server_is_only_an_address():
     env = {"TELEGRAM_BOT_TOKEN": "t", "LLM_MODEL": "openai:m"}
     assert Config.from_env(env).server_url == "http://127.0.0.1:8000/mcp"
     assert Config.from_env({**env, "MCP_SERVER_URL": "https://memes.example/mcp"}).server_url == "https://memes.example/mcp"
+
+
+@pytest.mark.parametrize("name", ["LLM_BASE_URL", "MCP_SERVER_URL"])
+def test_an_address_without_http_is_reported_at_startup(name):
+    env = {"TELEGRAM_BOT_TOKEN": "t", "LLM_MODEL": "openai:m", name: "api.example.com/v1"}
+    with pytest.raises(SystemExit, match=name):
+        Config.from_env(env)
