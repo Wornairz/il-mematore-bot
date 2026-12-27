@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import sys
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Image
@@ -19,7 +20,7 @@ def _jpeg(color):
 
 def _log(tool, arguments):
     with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as f:
-        f.write(json.dumps({"tool": tool, "arguments": arguments, "env": sorted(os.environ)}) + "\n")
+        f.write(json.dumps({"tool": tool, "arguments": arguments}) + "\n")
 
 
 @mcp.tool()
@@ -51,4 +52,6 @@ def new_upload_link() -> str:
 
 
 if __name__ == "__main__":
-    mcp.run()
+    # The same options as the real server.
+    mcp.run(transport="streamable-http", host="127.0.0.1", port=int(sys.argv[1]), stateless_http=True,
+            json_response=True)

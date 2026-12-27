@@ -40,8 +40,8 @@ def test_a_photo_goes_into_the_meme_and_the_meme_comes_out(agent, script, server
     reply, new = asyncio.run(ask(agent, "metti la mia faccia", turn, ["photo:1"]))
     sent = server.calls("render_meme")[0]["arguments"]
     for uri in (sent["images"][0], sent["extra_picture"]):
-        assert uri.startswith("data:image/jpeg;base64,")
-        assert base64.b64decode(uri.split(",")[1]) == turn.photos["photo:1"].data   # the original, not the preview
+        assert uri.startswith("data:image/webp;base64,")
+        assert base64.b64decode(uri.split(",")[1]) == turn.photos["photo:1"].data   # the copy for the meme, not the preview
     assert sent["images"][1] == "" and sent["attachments"] == []
     assert reply == "Fatto!" and len(turn.outbox) == 1 and turn.outbox[0].data[:2] == b"\xff\xd8"
     # The history is words and pictures only, so that any provider takes it.
@@ -82,8 +82,15 @@ def test_a_template_that_does_not_exist_is_not_shown(agent, script):
     assert turn.outbox == [] and refused(script)
 
 
-def test_the_server_does_not_get_the_secrets(agent, script, server):
-    script.steps = [[("search_memes", {"query": "x"})], "ok"]
-    asyncio.run(ask(agent, "cerca", Turn()))
-    env = server.calls("search_memes")[0]["env"]
-    assert "TELEGRAM_BOT_TOKEN" not in env and "MEMATORE_API_KEY" not in env
+def test_the_server_can_be_restarted_while_the_bot_runs(agent, script, toolset, server):
+    script.steps = [[("search_memes", {"query": "a"})], "ok", [("search_memes", {"query": "b"})], "ok"]
+
+    async def run():
+        async with toolset:
+            await ask(agent, "a", Turn())
+            server.stop()
+            server.start()
+            await ask(agent, "b", Turn())
+
+    asyncio.run(run())
+    assert [c["arguments"]["query"] for c in server.calls("search_memes")] == ["a", "b"]

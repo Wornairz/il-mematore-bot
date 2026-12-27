@@ -100,7 +100,7 @@ def test_a_photo_alone_waits_for_what_to_do_with_it(config, agent, script, serve
     assert fake.texts() == [telegram.GOT_PHOTO, "Fatto"] and len(fake.pictures()) == 1
     content = user_content(script.requests[0])
     assert content[0] == "photo:1:" and isinstance(content[1], BinaryContent) and content[2] == "mettila su drake"
-    assert server.calls("render_meme")[0]["arguments"]["images"][0].startswith("data:image/jpeg")
+    assert server.calls("render_meme")[0]["arguments"]["images"][0].startswith("data:image/webp")
     assert bot.chats[7].unseen == []
 
 

@@ -1,10 +1,8 @@
 """The agent: understands the request and uses the tools of the Il Mematore server. Knows nothing about Telegram."""
 import copy
 import json
-import os
 from dataclasses import dataclass, field, replace
 
-from fastmcp.client.transports import StdioTransport
 from pydantic_ai import Agent, BinaryContent, ModelRetry, RunContext, UsageLimits
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, ToolReturn, UserPromptPart
@@ -60,17 +58,11 @@ class Turn:
     actions: list[str] = field(default_factory=list)   # for the following requests
 
 
-def server_toolset(config, **options):
-    """The connection to the Il Mematore server: a running one, or one started here."""
-    target = config.server_url
-    if not target:
-        # The server does not need the keys and tokens of the bot.
-        env = {k: v for k, v in os.environ.items() if not any(s in k for s in ("TOKEN", "KEY", "SECRET"))}
-        env["PYTHONPATH"] = str(config.server_dir)
-        target = StdioTransport(config.server_python, ["-m", "mematore.server"], env=env, cwd=str(config.server_dir))
+def server_toolset(url, **options):
+    """The connection to the Il Mematore server at that address."""
     # The first search can take minutes: the server downloads its model and builds the index.
     options = {"init_timeout": 60, "read_timeout": 900, "include_instructions": True, **options}
-    return MCPToolset(target, process_tool_call=_call_server, **options)
+    return MCPToolset(url, process_tool_call=_call_server, **options)
 
 
 def _parts(result):

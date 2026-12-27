@@ -16,8 +16,13 @@ It asks Telegram for new messages (long polling), so it runs on any computer wit
 
 ## Setup
 
-1. Install [Il Mematore](https://github.com/Wornairz/il-mematore-server#installation) and check that its search works. Photos need a version of the server whose `render_meme` takes `images` and `extra_picture`.
-2. Install the bot next to it:
+1. Install [Il Mematore](https://github.com/Wornairz/il-mematore-server#installation) and start it over HTTP, from its folder:
+
+   ```bash
+   python -m mematore.server --http     # http://127.0.0.1:8000/mcp
+   ```
+
+2. Install the bot, anywhere you like:
 
    ```bash
    git clone https://github.com/Wornairz/il-mematore-bot.git
@@ -28,14 +33,14 @@ It asks Telegram for new messages (long polling), so it runs on any computer wit
    cp .env.example .env
    ```
 
-3. Fill in `.env`: the token from [@BotFather](https://t.me/BotFather), the model and its API key, and where the server is.
-4. Start it:
+3. Fill in `.env`: the token from [@BotFather](https://t.me/BotFather), the model and its API key, and the address of the server if it is not the one above.
+4. With the server running, start the bot:
 
    ```bash
    python -m bot
    ```
 
-The bot starts its own copy of the server, which takes a few GB of memory. If you already run one with `--http`, point `MEMATORE_URL` to it instead.
+The bot and the server only share that address: they can live in different folders or on different computers. The server has no authentication, so do not open it to the internet without putting limits in front of it.
 
 ## Settings
 
@@ -45,16 +50,15 @@ The bot starts its own copy of the server, which takes a few GB of memory. If yo
 | `MEMATORE_MODEL` | | required: `provider:model` |
 | `MEMATORE_API_KEY` | | the key of that provider |
 | `MEMATORE_BASE_URL` | the provider's | a server of your own, or a compatible one |
-| `MEMATORE_DIR` | `../il-mematore-server` | the folder of the server |
-| `MEMATORE_PYTHON` | `.venv` inside it | the Python with the server's dependencies |
-| `MEME_DATASET_DIR` | `meme-dataset` next to the server | the folder of the memes, if it is elsewhere |
-| `MEMATORE_URL` | | a server already running, instead of the two above |
+| `MEMATORE_URL` | `http://127.0.0.1:8000/mcp` | the address of the server |
 | `ALLOWED_USERS` | everybody | Telegram ids or usernames, separated by commas |
 | `DAILY_LIMIT` | 50 | requests each person can make in a day |
 
 ## The model
 
 Any provider that Pydantic AI supports, chosen with `MEMATORE_MODEL`: the libraries of OpenAI (and the APIs compatible with it), Anthropic, Google, Mistral and Groq are installed; for another one add its extra in `requirements.txt`. The model has to handle tool calls and images. A small, cheap one is a good start.
+
+For Cloudflare Workers AI use `cloudflare:@cf/meta/llama-4-scout-17b-16e-instruct` (the Cloudflare model for which Pydantic AI allows both tools and images), with the API token in `MEMATORE_API_KEY` and `https://api.cloudflare.com/client/v4/accounts/<account id>` in `MEMATORE_BASE_URL`. Free plans have their own terms: check that they allow what you do with the bot.
 
 ## Cost and access
 

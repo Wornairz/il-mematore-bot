@@ -1,6 +1,10 @@
 import io
 import json
+import os
+import socket
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -37,10 +41,31 @@ class Script:
 
 
 class Server:
-    """The fake server, started the way the real one is."""
+    """The fake server, listening over HTTP like the real one started with --http."""
 
     def __init__(self, folder):
         self.log = folder / "calls.jsonl"
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            self.port = s.getsockname()[1]
+        self.url = f"http://127.0.0.1:{self.port}/mcp"
+        self.process = None
+
+    def start(self):
+        script = Path(__file__).parent / "fake_server" / "mematore" / "server.py"
+        self.process = subprocess.Popen([sys.executable, str(script), str(self.port)],
+                                        env={**os.environ, "FAKE_LOG": str(self.log)},
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(200):
+            with socket.socket() as s:
+                if s.connect_ex(("127.0.0.1", self.port)) == 0:
+                    return
+            time.sleep(0.05)
+        raise RuntimeError("the fake server did not start")
+
+    def stop(self):
+        self.process.terminate()
+        self.process.wait()
 
     def calls(self, tool=None):
         if not self.log.exists():
@@ -50,18 +75,19 @@ class Server:
 
 
 @pytest.fixture
-def config():
-    return Config(telegram_token="123:test", server_python=sys.executable,
-                  server_dir=Path(__file__).parent / "fake_server")
+def server(tmp_path, monkeypatch):
+    # The tests talk to this computer: a proxy would get in the way.
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+    server = Server(tmp_path)
+    server.start()
+    yield server
+    server.stop()
 
 
 @pytest.fixture
-def server(tmp_path, monkeypatch):
-    server = Server(tmp_path)
-    monkeypatch.setenv("FAKE_LOG", str(server.log))
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:secret")
-    monkeypatch.setenv("MEMATORE_API_KEY", "secret")
-    return server
+def config(server):
+    return Config(telegram_token="123:test", server_url=server.url)
 
 
 @pytest.fixture
@@ -70,8 +96,8 @@ def script():
 
 
 @pytest.fixture
-def toolset(config, server):
-    return server_toolset(config)
+def toolset(server):
+    return server_toolset(server.url)
 
 
 @pytest.fixture

@@ -13,7 +13,7 @@ def no_keys_of_the_computer(monkeypatch):
 
 
 @pytest.mark.parametrize("provider", ["openai", "openai-chat", "anthropic", "google", "mistral", "groq", "ollama",
-                                      "deepseek"])
+                                      "deepseek", "cloudflare"])
 def test_every_provider_takes_the_same_settings(provider):
     model = build_model(f"{provider}:some-model", api_key="k", base_url="http://localhost:9/v1")
     assert model.model_name == "some-model"
@@ -32,12 +32,7 @@ def test_the_model_has_no_default():
         Config.from_env({"TELEGRAM_BOT_TOKEN": "t"})
 
 
-def test_folders_with_spaces_and_a_wrong_folder(tmp_path):
-    server = tmp_path / "il mematore server"
-    python = server / ".venv" / "bin" / "python"
-    python.parent.mkdir(parents=True)
-    python.touch()
-    env = {"TELEGRAM_BOT_TOKEN": "t", "MEMATORE_MODEL": "openai:m", "MEMATORE_DIR": str(server)}
-    assert Config.from_env(env).server_python == str(python)
-    with pytest.raises(SystemExit, match="MEMATORE_DIR"):
-        Config.from_env({**env, "MEMATORE_DIR": str(tmp_path / "Il-Mematore")})
+def test_the_server_is_only_an_address():
+    env = {"TELEGRAM_BOT_TOKEN": "t", "MEMATORE_MODEL": "openai:m"}
+    assert Config.from_env(env).server_url == "http://127.0.0.1:8000/mcp"
+    assert Config.from_env({**env, "MEMATORE_URL": "https://memes.example/mcp"}).server_url == "https://memes.example/mcp"
