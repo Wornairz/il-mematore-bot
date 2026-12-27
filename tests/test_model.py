@@ -28,11 +28,11 @@ def test_a_model_that_cannot_be_used_is_explained(name):
 
 
 def test_the_model_has_no_default():
-    with pytest.raises(SystemExit, match="MEMATORE_MODEL"):
+    with pytest.raises(SystemExit, match="LLM_MODEL"):
         Config.from_env({"TELEGRAM_BOT_TOKEN": "t"})
 
 
 def test_the_server_is_only_an_address():
-    env = {"TELEGRAM_BOT_TOKEN": "t", "MEMATORE_MODEL": "openai:m"}
+    env = {"TELEGRAM_BOT_TOKEN": "t", "LLM_MODEL": "openai:m"}
     assert Config.from_env(env).server_url == "http://127.0.0.1:8000/mcp"
-    assert Config.from_env({**env, "MEMATORE_URL": "https://memes.example/mcp"}).server_url == "https://memes.example/mcp"
+    assert Config.from_env({**env, "MCP_SERVER_URL": "https://memes.example/mcp"}).server_url == "https://memes.example/mcp"

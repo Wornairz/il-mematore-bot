@@ -21,13 +21,13 @@ class Config:
         token = env.get("TELEGRAM_BOT_TOKEN", "").strip()
         if not token:
             raise SystemExit("Set TELEGRAM_BOT_TOKEN in .env (see .env.example)")
-        model = env.get("MEMATORE_MODEL", "").strip()
+        model = env.get("LLM_MODEL", "").strip()
         if not model:
-            raise SystemExit('Set MEMATORE_MODEL in .env, as "provider:model" (see .env.example)')
+            raise SystemExit('Set LLM_MODEL in .env, as "provider:model" (see .env.example)')
         users = (u.strip().lstrip("@").lower() for u in env.get("ALLOWED_USERS", "").split(","))
-        return cls(telegram_token=token, model=model, api_key=env.get("MEMATORE_API_KEY", "").strip(),
-                   base_url=env.get("MEMATORE_BASE_URL", "").strip(),
-                   server_url=env.get("MEMATORE_URL", "").strip() or DEFAULT_URL,
+        return cls(telegram_token=token, model=model, api_key=env.get("LLM_API_KEY", "").strip(),
+                   base_url=env.get("LLM_BASE_URL", "").strip(),
+                   server_url=env.get("MCP_SERVER_URL", "").strip() or DEFAULT_URL,
                    allowed_users=frozenset(u for u in users if u),
                    daily_limit=int(env.get("DAILY_LIMIT") or cls.daily_limit))
 

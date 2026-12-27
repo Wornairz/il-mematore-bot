@@ -47,18 +47,18 @@ The bot and the server only share that address: they can live in different folde
 | Variable | Default | |
 |---|---|---|
 | `TELEGRAM_BOT_TOKEN` | | required |
-| `MEMATORE_MODEL` | | required: `provider:model` |
-| `MEMATORE_API_KEY` | | the key of that provider |
-| `MEMATORE_BASE_URL` | the provider's | a server of your own, or a compatible one |
-| `MEMATORE_URL` | `http://127.0.0.1:8000/mcp` | the address of the server |
+| `LLM_MODEL` | | required: `provider:model` |
+| `LLM_API_KEY` | | the key of that provider |
+| `LLM_BASE_URL` | the provider's | a server of your own, or a compatible one |
+| `MCP_SERVER_URL` | `http://127.0.0.1:8000/mcp` | the address of the server |
 | `ALLOWED_USERS` | everybody | Telegram ids or usernames, separated by commas |
 | `DAILY_LIMIT` | 50 | requests each person can make in a day |
 
 ## The model
 
-Any provider that Pydantic AI supports, chosen with `MEMATORE_MODEL`: the libraries of OpenAI (and the APIs compatible with it), Anthropic, Google, Mistral and Groq are installed; for another one add its extra in `requirements.txt`. The model has to handle tool calls and images. A small, cheap one is a good start.
+Any provider that Pydantic AI supports, chosen with `LLM_MODEL`: the libraries of OpenAI (and the APIs compatible with it), Anthropic, Google, Mistral and Groq are installed; for another one add its extra in `requirements.txt`. The model has to handle tool calls and images. A small, cheap one is a good start.
 
-For Cloudflare Workers AI use `cloudflare:@cf/meta/llama-4-scout-17b-16e-instruct` (the Cloudflare model for which Pydantic AI allows both tools and images), with the API token in `MEMATORE_API_KEY` and `https://api.cloudflare.com/client/v4/accounts/<account id>` in `MEMATORE_BASE_URL`. Free plans have their own terms: check that they allow what you do with the bot.
+For Cloudflare Workers AI use `cloudflare:@cf/meta/llama-4-scout-17b-16e-instruct` (the Cloudflare model for which Pydantic AI allows both tools and images), with the API token in `LLM_API_KEY` and `https://api.cloudflare.com/client/v4/accounts/<account id>` in `LLM_BASE_URL`. Free plans have their own terms: check that they allow what you do with the bot.
 
 ## Cost and access
 

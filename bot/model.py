@@ -16,7 +16,7 @@ def build_model(name, api_key="", base_url=""):
         cls = infer_provider_class(provider_name)
         for option in options:
             if option not in inspect.signature(cls).parameters:
-                raise UserError(f"the provider does not take MEMATORE_{option.upper()}")
+                raise UserError(f"the provider does not take LLM_{option.upper()}")
         return cls(**options)
 
     try:
@@ -25,5 +25,5 @@ def build_model(name, api_key="", base_url=""):
         # The library's own messages name the variables of each provider: here there is one name for all of them.
         hint = str(e)
         if not api_key and isinstance(e, UserError):
-            hint = "check MEMATORE_API_KEY (and MEMATORE_BASE_URL, for a server of your own)"
+            hint = "check LLM_API_KEY (and LLM_BASE_URL, for a server of your own)"
         raise ValueError(f"Cannot use the model '{name}': {hint}") from e
