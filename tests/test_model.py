@@ -30,3 +30,14 @@ def test_a_model_that_cannot_be_used_is_explained(name):
 def test_the_model_has_no_default():
     with pytest.raises(SystemExit, match="MEMATORE_MODEL"):
         Config.from_env({"TELEGRAM_BOT_TOKEN": "t"})
+
+
+def test_folders_with_spaces_and_a_wrong_folder(tmp_path):
+    server = tmp_path / "il mematore server"
+    python = server / ".venv" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.touch()
+    env = {"TELEGRAM_BOT_TOKEN": "t", "MEMATORE_MODEL": "openai:m", "MEMATORE_DIR": str(server)}
+    assert Config.from_env(env).server_python == str(python)
+    with pytest.raises(SystemExit, match="MEMATORE_DIR"):
+        Config.from_env({**env, "MEMATORE_DIR": str(tmp_path / "Il-Mematore")})

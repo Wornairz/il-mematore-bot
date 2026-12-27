@@ -6,7 +6,7 @@ A Telegram bot to find and make memes, just by writing to it: no commands to lea
 - "on Drake, no to the gym, yes to the couch" makes the meme.
 - Send one or more photos and say what to do with them: "put his face on Drake", "put her next to it".
 
-The bot is a client of [Il Mematore](https://github.com/Wornairz/Il-Mematore), the MCP server that searches the memes and draws them. What lives here is the Telegram side and the part that understands the requests, with a language model of any provider (through [Pydantic AI](https://ai.pydantic.dev)).
+The bot is a client of [Il Mematore](https://github.com/Wornairz/il-mematore-server), the MCP server that searches the memes and draws them. What lives here is the Telegram side and the part that understands the requests, with a language model of any provider (through [Pydantic AI](https://ai.pydantic.dev)).
 
 ```
 Telegram  <->  bot (+ model)  <->  Il Mematore server  <->  meme-dataset
@@ -16,7 +16,7 @@ It asks Telegram for new messages (long polling), so it runs on any computer wit
 
 ## Setup
 
-1. Install [Il Mematore](https://github.com/Wornairz/Il-Mematore#installation) and check that its search works. Photos need a version of the server whose `render_meme` takes `images` and `extra_picture`.
+1. Install [Il Mematore](https://github.com/Wornairz/il-mematore-server#installation) and check that its search works. Photos need a version of the server whose `render_meme` takes `images` and `extra_picture`.
 2. Install the bot next to it:
 
    ```bash
@@ -45,8 +45,9 @@ The bot starts its own copy of the server, which takes a few GB of memory. If yo
 | `MEMATORE_MODEL` | | required: `provider:model` |
 | `MEMATORE_API_KEY` | | the key of that provider |
 | `MEMATORE_BASE_URL` | the provider's | a server of your own, or a compatible one |
-| `MEMATORE_DIR` | `../Il-Mematore` | the folder of the server |
+| `MEMATORE_DIR` | `../il-mematore-server` | the folder of the server |
 | `MEMATORE_PYTHON` | `.venv` inside it | the Python with the server's dependencies |
+| `MEME_DATASET_DIR` | `meme-dataset` next to the server | the folder of the memes, if it is elsewhere |
 | `MEMATORE_URL` | | a server already running, instead of the two above |
 | `ALLOWED_USERS` | everybody | Telegram ids or usernames, separated by commas |
 | `DAILY_LIMIT` | 50 | requests each person can make in a day |

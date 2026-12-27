@@ -11,7 +11,7 @@ class Config:
     api_key: str = ""
     base_url: str = ""            # for a server of your own, or compatible with a provider's API
     server_url: str = ""          # a running server; if empty, the bot starts one:
-    server_dir: Path = Path("../Il-Mematore")
+    server_dir: Path = Path("../il-mematore-server")
     server_python: str = ""
     allowed_users: frozenset[str] = frozenset()   # ids or usernames, lowercase; empty means everybody
     daily_limit: int = 50
@@ -29,6 +29,8 @@ class Config:
         url = env.get("MEMATORE_URL", "").strip()
         python = env.get("MEMATORE_PYTHON", "").strip()
         if not url:
+            if not folder.is_dir():
+                raise SystemExit(f"There is no folder {folder}: set MEMATORE_DIR in .env")
             # Windows keeps the interpreter somewhere else.
             bin_python = "Scripts/python.exe" if os.name == "nt" else "bin/python"
             # Not resolved: the python of a virtual environment is a link, and following it leaves the environment.
