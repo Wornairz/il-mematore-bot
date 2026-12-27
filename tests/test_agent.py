@@ -4,7 +4,7 @@ import base64
 import pytest
 from pydantic_ai.messages import TextPart, ThinkingPart, ToolCallPart, ToolReturnPart, UserPromptPart
 
-from bot.agent import Turn, ask
+from bot.agent import Turn, ask, _named
 from bot.photos import Photo
 from conftest import jpeg
 
@@ -82,6 +82,62 @@ def test_a_template_that_does_not_exist_is_not_shown(agent, script):
     assert turn.outbox == [] and refused(script)
 
 
+def proposals(agent, script, *steps):
+    turn = Turn()
+    script.steps = [[("search_memes", {"query": "x"})], *steps]
+    _, new = asyncio.run(ask(agent, "cerca", turn))
+    return turn, parts(new, UserPromptPart)[0].content[-1]
+
+
+def test_templates_named_in_the_reply_are_shown_in_the_same_order(agent, script):
+    turn, note = proposals(agent, script, "1. Buff Doge vs Cheems (il cane forte)\n2. **Who Would Win?**\nQuale?")
+    assert [p.slug for p in turn.outbox] == ["buff-doge-vs-cheems", "who-would-win"]   # and not also "Doge"
+    assert [p.caption for p in turn.outbox] == ["Buff Doge vs. Cheems", "Who Would Win?"]
+    assert "buff-doge-vs-cheems, who-would-win" in note
+
+
+def test_names_written_in_other_words_still_get_pictures(agent, script):
+    turn, _ = proposals(agent, script, "Il cane muscoloso, oppure quello con i due bottoni rossi?")
+    assert [p.slug for p in turn.outbox] == ["drake", "doge", "buff-doge-vs-cheems"]
+
+
+def test_what_the_model_left_out_of_show_memes_is_added(agent, script):
+    turn, _ = proposals(agent, script, [("show_memes", {"slugs": ["drake"]})], "Two Buttons, oppure Drake")
+    assert [p.slug for p in turn.outbox] == ["two-buttons", "drake"]
+
+
+def test_at_most_three_templates(agent, script):
+    turn, _ = proposals(agent, script, "Drake, Doge, Two Buttons, Who Would Win?")
+    assert [p.slug for p in turn.outbox] == ["drake", "doge", "two-buttons"]
+
+
+def test_a_finished_meme_comes_alone(agent, script):
+    turn, _ = proposals(agent, script, [("render_meme", {"slug": "drake"})], "Ecco il Drake")
+    assert [p.slug for p in turn.outbox] == [""]
+
+
+def test_templates_proposed_without_a_search_are_shown(agent, script):
+    turn = Turn()
+    script.steps = ["Prova Two Buttons", "Ciao! Che meme cerchi?"]
+    asyncio.run(ask(agent, "un altro", turn))
+    assert [p.slug for p in turn.outbox] == ["two-buttons"]
+    turn = Turn()
+    asyncio.run(ask(agent, "ciao", turn))
+    assert turn.outbox == []
+
+
+@pytest.mark.parametrize("reply, slugs", [
+    ("Drake, oppure Distracted Boyfriend", ["drake-yes-no", "distracted-boyfriend"]),
+    ("**Buff Doge** o il classico Doge?", ["buff-doge-vs-cheems", "doge"]),
+    ("Who would win", ["who-would-win"]),
+    ("I'm not sure what you mean", []),
+])
+def test_names_as_models_write_them(reply, slugs):
+    assert _named(reply, {"drake-yes-no": "Drake Yes No", "distracted-boyfriend": "Distracted Boyfriend",
+                          "doge": "Doge", "buff-doge-vs-cheems": "Buff Doge vs. Cheems",
+                          "who-would-win": "Who Would Win?", "captain": "I'm the Captain Now"}) == slugs
+
+
 def test_the_server_can_be_restarted_while_the_bot_runs(agent, script, toolset, server):
     script.steps = [[("search_memes", {"query": "a"})], "ok", [("search_memes", {"query": "b"})], "ok"]
 
@@ -93,4 +149,5 @@ def test_the_server_can_be_restarted_while_the_bot_runs(agent, script, toolset, 
             await ask(agent, "b", Turn())
 
     asyncio.run(run())
-    assert [c["arguments"]["query"] for c in server.calls("search_memes")] == ["a", "b"]
+    # "ok" is the bot looking for the memes the reply talks about.
+    assert [c["arguments"]["query"] for c in server.calls("search_memes")] == ["a", "ok", "b", "ok"]

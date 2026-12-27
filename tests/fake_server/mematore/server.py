@@ -11,6 +11,9 @@ from PIL import Image as Picture
 
 mcp = MCPServer("il-mematore", instructions="Instructions of the fake server.")
 
+TEMPLATES = {"drake": "Drake", "doge": "Doge", "buff-doge-vs-cheems": "Buff Doge vs. Cheems",
+             "who-would-win": "Who Would Win?", "two-buttons": "Two Buttons"}
+
 
 def _jpeg(color):
     out = io.BytesIO()
@@ -26,15 +29,15 @@ def _log(tool, arguments):
 @mcp.tool()
 def search_memes(query: str, n: int = 10) -> list[dict]:
     _log("search_memes", {"query": query})
-    return [{"slug": "drake", "name": "Drake", "layouts": {"boxes": ["no", "yes"]}}]
+    return [{"slug": slug, "name": name, "layouts": {"boxes": ["no", "yes"]}} for slug, name in TEMPLATES.items()]
 
 
 @mcp.tool(structured_output=False)
 def get_template(slug: str) -> list:
     _log("get_template", {"slug": slug})
-    if slug != "drake":
+    if slug not in TEMPLATES:
         raise ToolError(f"There is no template '{slug}'.")
-    return [{"slug": "drake", "name": "Drake"}, _jpeg("orange")]
+    return [{"slug": slug, "name": TEMPLATES[slug]}, _jpeg("orange")]
 
 
 @mcp.tool(structured_output=False)

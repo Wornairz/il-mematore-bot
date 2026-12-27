@@ -1,6 +1,8 @@
 """The agent: understands the request and uses the tools of the Il Mematore server. Knows nothing about Telegram."""
 import copy
 import json
+import logging
+import re
 from dataclasses import dataclass, field, replace
 
 from pydantic_ai import Agent, BinaryContent, ModelRetry, RunContext, UsageLimits
@@ -9,6 +11,8 @@ from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, ToolRetu
 
 from .photos import Photo
 
+log = logging.getLogger(__name__)
+
 INSTRUCTIONS = """\
 You are the Il Mematore bot: people write to you on Telegram to find and make memes.
 They write casually, often in Italian: answer in their language, briefly, in plain text without Markdown.
@@ -16,7 +20,8 @@ They write casually, often in Italian: answer in their language, briefly, in pla
 Finding
 - People name a meme, describe its picture, or describe the situation they want a meme for.
 - When you propose memes, call show_memes with up to 3 of them, best first, so that they see the pictures. Propose
-  only good ones. If the request is vague, propose anyway instead of asking.
+  only good ones. If the request is vague, propose anyway instead of asking. In your reply, name them exactly as
+  search_memes does.
 - If the meme they want is not there, say so: do not pass off a different one as the one they asked for.
 
 Making
@@ -48,6 +53,7 @@ class Picture:
     """An image to send to the user."""
     data: bytes
     caption: str = ""
+    slug: str = ""     # of a proposed template; empty for a finished meme
 
 
 @dataclass
@@ -56,6 +62,7 @@ class Turn:
     photos: dict[str, Photo] = field(default_factory=dict)
     outbox: list[Picture] = field(default_factory=list)
     actions: list[str] = field(default_factory=list)   # for the following requests
+    searches: list[dict[str, str]] = field(default_factory=list)   # what each one found: slug -> name, best first
 
 
 def server_toolset(url, **options):
@@ -94,6 +101,10 @@ def _data_uri(turn, label):
 
 async def _call_server(ctx: RunContext[Turn], call_tool, name, args):
     """Sits between the model and the server: puts the photos in and takes the finished meme out."""
+    if name == "search_memes":
+        result = await call_tool(name, args)
+        ctx.deps.searches.append(_templates(result))
+        return result
     if name != "render_meme":
         return await call_tool(name, args)
     args = {k: v for k, v in args.items() if k in RENDER_ARGUMENTS}
@@ -108,6 +119,36 @@ async def _call_server(ctx: RunContext[Turn], call_tool, name, args):
     ctx.deps.outbox.append(Picture(_image(await call_tool(name, args))))
     ctx.deps.actions.append(f"render_meme {asked}")
     return "Done: the meme will be sent to the user with your reply."
+
+
+def _templates(result):
+    """slug -> name of what search_memes returned, best first."""
+    return {p["slug"]: p.get("name", p["slug"]) for p in _parts(result) if isinstance(p, dict) and "slug" in p}
+
+
+def _words(text):
+    return f" {' '.join(re.findall(r'[a-z0-9]+', text.lower()))} "
+
+
+def _named(reply, templates):
+    """The slugs of the templates the reply talks about, in the order it does. templates: slug -> name."""
+    spellings = {}
+    for slug, name in templates.items():
+        for spelling in (_words(name), _words(slug)):
+            spellings.setdefault(spelling, slug)
+    for slug, name in templates.items():   # shortened, as people do: "Drake" for "Drake Yes No"
+        words = _words(name).split()
+        short = words[:1] if words and len(words[0]) >= 5 else words[:2]
+        if len("".join(short)) >= 5:
+            spellings.setdefault(f" {' '.join(short)} ", slug)
+    text, at = _words(reply), {}
+    # Longest first, then blanked out: "Buff Doge vs. Cheems" is not also a mention of "Doge".
+    for spelling in sorted(spellings, key=len, reverse=True):
+        start, slug = text.find(spelling), spellings[spelling]
+        if start >= 0 and spelling.strip():
+            at[slug] = min(start, at.get(slug, start))
+            text = text.replace(spelling, " " + "_" * (len(spelling) - 2) + " ")
+    return sorted(at, key=at.get)
 
 
 def _for_the_model(ctx, tools):
@@ -129,6 +170,38 @@ def build_agent(model, server):
     agent = Agent(model, deps_type=Turn, instructions=INSTRUCTIONS, retries=3, model_settings=MODEL_SETTINGS,
                   toolsets=[server.filtered(lambda ctx, tool: tool.name in SERVER_TOOLS).prepared(_for_the_model)])
 
+    async def picture(slug):
+        result = await server.direct_call_tool("get_template", {"slug": slug})
+        info = next((p for p in _parts(result) if isinstance(p, dict)), {})
+        return Picture(_image(result), info.get("name", slug), slug)
+
+    @agent.output_validator
+    async def show_what_is_proposed(ctx: RunContext[Turn], reply: str) -> str:
+        """Whoever is proposed a template has to see it. Small models often just write the names, without calling
+        show_memes: the bot adds the pictures itself."""
+        turn = ctx.deps
+        if not reply.strip() or any(not p.slug for p in turn.outbox):   # a finished meme is the answer
+            return reply
+        found = {slug: name for search in turn.searches for slug, name in search.items()}
+        try:   # models also propose memes they know, without searching: look for what the reply talks about
+            for slug, name in _templates(await server.direct_call_tool("search_memes",
+                                                                        {"query": reply, "n": 20})).items():
+                found.setdefault(slug, name)
+        except Exception:
+            log.exception("Could not search what the reply talks about")
+        named = _named(reply, found)
+        shown = {p.slug for p in turn.outbox}
+        # Names written in other words cannot be recognised: then the best results of the model's last search.
+        wanted = named or ([] if shown or not turn.searches else list(turn.searches[-1]))
+        for slug in [s for s in wanted if s not in shown][:max(MAX_SHOWN - len(shown), 0)]:
+            try:
+                turn.outbox.append(await picture(slug))
+            except Exception:   # a picture is never worth losing the reply for
+                log.exception("Could not get the picture of %s", slug)
+        # As in the reply, so that "the second one" means the same to the user and to the model.
+        turn.outbox.sort(key=lambda p: named.index(p.slug) if p.slug in named else len(named))
+        return reply
+
     @agent.tool
     async def show_memes(ctx: RunContext[Turn], slugs: list[str]) -> str:
         """Send the user the pictures of these templates, with their names.
@@ -136,13 +209,8 @@ def build_agent(model, server):
         Args:
             slugs: At most 3 templates returned by search_memes, best first.
         """
-        pictures = []
-        for slug in slugs[:MAX_SHOWN]:
-            result = await server.direct_call_tool("get_template", {"slug": slug})
-            info = next((p for p in _parts(result) if isinstance(p, dict)), {})
-            pictures.append(Picture(_image(result), info.get("name", slug)))
+        pictures = [await picture(slug) for slug in slugs[:MAX_SHOWN]]
         ctx.deps.outbox.extend(pictures)
-        ctx.deps.actions.append(f"show_memes, in this order: {', '.join(slugs[:MAX_SHOWN])}")
         return "The user will see the pictures with your reply."
 
     return agent
@@ -157,7 +225,9 @@ async def ask(agent, text, turn, new_photos=(), history=()):
     result = await agent.run(prompt, deps=turn, message_history=list(history), usage_limits=LIMITS)
     # The history keeps what was said and done in words, not the tool calls and the reasoning of the model: those
     # are written in ways that differ from provider to provider, and some refuse them once older turns are gone.
-    if turn.actions:
-        prompt.append(f"(What you did for this request: {'; '.join(turn.actions)})")
+    shown = [p.slug for p in turn.outbox if p.slug]
+    actions = turn.actions + ([f"the user saw these templates, in this order: {', '.join(shown)}"] if shown else [])
+    if actions:
+        prompt.append(f"(What you did for this request: {'; '.join(actions)})")
     return result.output, [ModelRequest(parts=[UserPromptPart(prompt)]),
                            ModelResponse(parts=[TextPart(result.output)])]
