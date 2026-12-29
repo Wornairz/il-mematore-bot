@@ -11,6 +11,12 @@ class Messages:
     use_button: str
     more_button: str
     page_context: str
+    edit_button: str
+    change_button: str
+    edit_prompt: str
+    change_prompt: str
+    edit_context: str
+    change_context: str
     selected: str
     selection_context: str
     expired: str
@@ -50,6 +56,12 @@ EN = Messages(
     use_button="Use this template",
     more_button="🔄 Show more",
     page_context="The templates now on screen, in order: {slugs}.",
+    edit_button="✏️ Edit text",
+    change_button="🖼 Change template",
+    edit_prompt="What should I change? Send the new text or tell me which line to rewrite.",
+    change_prompt="Which template should I use instead? Name it, describe it or say “you pick”.",
+    edit_context="Edit the text on this meme, keeping the template and photos: {recipe}",
+    change_context="Recreate this meme on a different template, keeping the text and photos: {recipe}",
     selected="You picked {name}. What should I write on it? You can also ask me to come up with the joke.",
     selection_context="Selected template: {slug}. Use it unless I ask for something else.",
     expired="This button has expired. Ask me to show the meme again.",
@@ -103,6 +115,12 @@ IT = Messages(
     use_button="Usa questo template",
     more_button="🔄 Mostramene altri",
     page_context="I template ora visibili, in ordine: {slugs}.",
+    edit_button="✏️ Modifica testo",
+    change_button="🖼 Cambia template",
+    edit_prompt="Cosa vuoi cambiare? Mandami il nuovo testo o dimmi quale frase riscrivere.",
+    change_prompt="Quale template usiamo al suo posto? Dimmi il nome, descrivilo o scrivi «scegli tu».",
+    edit_context="Modifica il testo di questo meme mantenendo il template e le foto: {recipe}",
+    change_context="Ricrea questo meme su un altro template mantenendo il testo e le foto: {recipe}",
     selected="Hai scelto {name}. Cosa ci scriviamo? Puoi anche lasciarmi inventare la battuta.",
     selection_context="Template selezionato: {slug}. Usalo a meno che non ti chieda altro.",
     expired="Questo pulsante è scaduto. Chiedimi di mostrarti di nuovo il meme.",

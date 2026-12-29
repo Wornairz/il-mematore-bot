@@ -54,6 +54,7 @@ class Picture:
     data: bytes
     caption: str = ""
     slug: str = ""     # of a proposed template; empty for a finished meme
+    recipe: str = ""   # arguments of a finished meme, with labels instead of photos
 
 
 @dataclass
@@ -116,7 +117,7 @@ async def _call_server(ctx: RunContext[Turn], call_tool, name, args):
         args["images"] = [_data_uri(ctx.deps, label) for label in args["images"]]
     if "extra_picture" in args:
         args["extra_picture"] = _data_uri(ctx.deps, args["extra_picture"])
-    ctx.deps.outbox.append(Picture(_image(await call_tool(name, args))))
+    ctx.deps.outbox.append(Picture(_image(await call_tool(name, args)), recipe=asked))
     ctx.deps.actions.append(f"render_meme {asked}")
     return "Done: the meme will be sent to the user with your reply."
 

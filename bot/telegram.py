@@ -11,7 +11,7 @@ from telegram.ext import Application, CallbackQueryHandler, MessageHandler, filt
 
 from . import keyboards
 from .agent import MAX_SHOWN, Turn, ask, template_picture
-from .chats import MAX_PHOTOS, MAX_TURNS, Chat, Choices, DailyLimit
+from .chats import MAX_PHOTOS, MAX_TURNS, Chat, Choices, DailyLimit, Meme
 from .messages import EN, IT, messages_for
 from .photos import Photo
 
@@ -142,30 +142,49 @@ class Bot:
             return
         async with chat.lock:
             panel = chat.panels.get(query.message.message_id)
-            if isinstance(panel, Choices):
-                if query.data == "more" and panel.remaining:
-                    await query.answer()
-                    try:
-                        async with typing(out):
-                            pictures = [await template_picture(self.server, slug) for slug in panel.remaining[:MAX_SHOWN]]
-                        await send_reply(out, chat, ui, "", pictures, panel.remaining[MAX_SHOWN:])
-                        chat.pending = ui.page_context.format(slugs=", ".join(p.slug for p in pictures))
-                        previous = Choices(panel.templates)
-                        if query.message.message_id in chat.panels:
-                            chat.panels[query.message.message_id] = previous
-                        with suppress(TelegramError):
-                            await query.edit_message_reply_markup(reply_markup=keyboards.templates(ui, previous))
-                    except Exception:
-                        log.exception("Could not load more templates")
-                        await out.send_message(ui.failed)
-                    return
-                for i, (slug, name) in enumerate(panel.templates, 1):
-                    if query.data == f"pick:{i}":
-                        await query.answer()
-                        chat.pending = ui.selection_context.format(slug=slug)
-                        await out.send_message(ui.selected.format(name=name))
-                        return
+            try:
+                if isinstance(panel, Choices):
+                    await self._choose(query, out, chat, ui, panel)
+                elif isinstance(panel, Meme):
+                    await self._meme_action(query, out, chat, ui, panel)
+                else:
+                    await query.answer(ui.expired)
+            except Exception:
+                log.exception("Button action failed")
+                await out.send_message(ui.failed)
+
+    async def _choose(self, query, out, chat, ui, panel):
+        if query.data == "more" and panel.remaining:
+            await query.answer()
+            async with typing(out):
+                pictures = [await template_picture(self.server, slug) for slug in panel.remaining[:MAX_SHOWN]]
+            await send_reply(out, chat, ui, "", pictures, panel.remaining[MAX_SHOWN:])
+            chat.pending = ui.page_context.format(slugs=", ".join(p.slug for p in pictures))
+            previous = Choices(panel.templates)
+            if query.message.message_id in chat.panels:
+                chat.panels[query.message.message_id] = previous
+            with suppress(TelegramError):
+                await query.edit_message_reply_markup(reply_markup=keyboards.templates(ui, previous))
+            return
+        for i, (slug, name) in enumerate(panel.templates, 1):
+            if query.data == f"pick:{i}":
+                await query.answer()
+                await out.send_message(ui.selected.format(name=name))
+                chat.pending = ui.selection_context.format(slug=slug)
+                return
+        await query.answer(ui.expired)
+
+    async def _meme_action(self, query, out, chat, ui, panel):
+        if query.data == "edit":
+            prompt, context = ui.edit_prompt, ui.edit_context
+        elif query.data == "change":
+            prompt, context = ui.change_prompt, ui.change_context
+        else:
             await query.answer(ui.expired)
+            return
+        await query.answer()
+        await out.send_message(prompt, reply_to_message_id=query.message.message_id)
+        chat.pending = context.format(recipe=panel.recipe)
 
     async def unsupported(self, update, context):
         if await self._allowed(update):
@@ -242,9 +261,13 @@ class Bot:
                 if remaining in (1, 5) and remaining < self.limit.limit:
                     reply = f"{reply.strip()}\n\n{ui.low_quota.format(remaining=remaining)}"
         # Also after a failure: a meme made before it is still good.
-        for picture in turn.outbox:
-            if not picture.slug:
-                await out.send_photo(picture.data)
+        finished = [p for p in turn.outbox if not p.slug]
+        for picture in finished:
+            caption = None
+            if len(finished) == 1 and len(reply.strip()) <= MessageLimit.CAPTION_LENGTH:
+                caption, reply = reply.strip() or None, ""
+            sent = await out.send_photo(picture.data, caption=caption, reply_markup=keyboards.meme(ui))
+            chat.add_panel(sent.message_id, Meme(picture.recipe))
         previews = [p for p in turn.outbox if p.slug]
         alternatives = ()
         if previews and self.server and turn.searches:

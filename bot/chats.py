@@ -13,6 +13,11 @@ class Choices:
     remaining: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class Meme:
+    recipe: str
+
+
 class Chat:
     def __init__(self):
         self.lock = asyncio.Lock()   # one request at a time
@@ -23,7 +28,7 @@ class Chat:
         self.photos = {}             # label -> Photo
         self.unseen = []             # labels the model has not looked at yet
         self.turns = []              # the messages of the last requests
-        self.panels = {}             # Telegram message ID -> button context, without image data
+        self.panels: dict[int, Choices | Meme] = {}   # Telegram message ID -> context without image data
         self.pending = ""            # selection to include with the next request
         self._count = 0
 

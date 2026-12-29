@@ -253,16 +253,40 @@ def test_more_pages_through_unseen_results_without_model_or_quota(config, agent,
     assert len(script.requests) == 2 and bot.limit.remaining(7) == 0
 
 
-def test_a_request_gets_the_meme_and_the_reply(config, agent, script):
+def test_a_meme_uses_the_reply_as_caption(config, agent, script):
     script.steps = [[("render_meme", {"slug": "drake", "texts": ["a", "b"], "layout": "boxes"})], "Ecco"]
     fake, _ = talk(config, agent, [message(1, text="drake: a, b")])
-    assert [name for name, _ in fake.sent] == ["sendPhoto", "sendMessage"] and fake.texts() == ["Ecco"]
+    assert [name for name, _ in fake.sent] == ["sendPhoto"]
+    assert fake.pictures()[0]["caption"] == "Ecco"
+    assert [b["text"] for b in fake.keyboards()[0][0]] == [EN.edit_button, EN.change_button]
+
+
+@pytest.mark.parametrize("action, prompt, context", [
+    ("edit", IT.edit_prompt, IT.edit_context), ("change", IT.change_prompt, IT.change_context),
+])
+def test_meme_edits_refer_to_the_tapped_photo(config, agent, script, action, prompt, context):
+    script.steps = [[("render_meme", {"slug": "drake", "texts": ["A", "B"]})], "uno",
+                    [("render_meme", {"slug": "doge", "texts": ["C"]})], "due", "ok"]
+    fake, bot = talk(config, agent, [message(1, text="primo")], [message(2, text="secondo")],
+                     [tap(3, 100, action, language="it")], [message(4, text="prova")])
+    assert fake.answers() == [None] and fake.texts() == [prompt, "ok"]
+    recipe = bot.chats[7].panels[100].recipe
+    assert json.loads(recipe)["texts"] == ["A", "B"]
+    assert user_content(script.requests[-1]) == [context.format(recipe=recipe) + "\nprova"]
+    assert bot.limit.remaining(7) == config.daily_limit - 3
+
+
+def test_long_explanation_is_kept_separate(config, agent, script):
+    script.steps = [[("render_meme", {"slug": "drake"})], "a" * 1100]
+    fake, _ = talk(config, agent, [message(1, text="make it")])
+    assert "caption" not in fake.pictures()[0] and fake.texts() == ["a" * 1100]
 
 
 def test_a_photo_alone_waits_for_what_to_do_with_it(config, agent, script, server):
     script.steps = [[("render_meme", {"slug": "drake", "images": ["photo:1"]})], "Fatto"]
     fake, bot = talk(config, agent, [message(1, **photo())], [message(2, text="mettila su drake")])
-    assert fake.texts() == [EN.got_photo, "Fatto"] and len(fake.pictures()) == 1
+    assert fake.texts() == [EN.got_photo] and fake.pictures()[0]["caption"] == "Fatto"
+    assert "photo:1" in bot.chats[7].panels[101].recipe and "base64" not in bot.chats[7].panels[101].recipe
     content = user_content(script.requests[0])
     assert content[0] == "photo:1:" and isinstance(content[1], BinaryContent) and content[2] == "mettila su drake"
     assert server.calls("render_meme")[0]["arguments"]["images"][0].startswith("data:image/webp")

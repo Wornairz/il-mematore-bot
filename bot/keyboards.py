@@ -18,3 +18,10 @@ def templates(ui, choices):
     if choices.remaining:
         rows.append([InlineKeyboardButton(ui.more_button, callback_data="more")])
     return InlineKeyboardMarkup(rows)
+
+
+def meme(ui):
+    return InlineKeyboardMarkup([[
+        InlineKeyboardButton(ui.edit_button, callback_data="edit"),
+        InlineKeyboardButton(ui.change_button, callback_data="change"),
+    ]])
