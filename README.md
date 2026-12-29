@@ -35,7 +35,9 @@ Commands never call the language model and work even when you have used all your
 - Browse up to three numbered templates per album. Pick a number and send the text for your meme, or just write “use the second one”. **Show more** loads the next matches from the same search without using a request.
 - On a finished meme, **Edit text** and **Change template** ask what to change. The next message with instructions uses the meme you tapped. **Make a variation** immediately spends one request to try a new joke with the same template and photos.
 
-The last six interactive results in each private chat keep their buttons active. The bot stores template IDs and rendering instructions in memory, without keeping extra copies of the output images. A restart or `/reset` clears the selections and expires those buttons.
+- **Download original** sends the JPEG from the renderer as a document, without Telegram photo compression or a new model request.
+
+The last six interactive results in each private chat keep their buttons active. The bot keeps template IDs, rendering instructions and original rendered files for these results in memory. A restart or `/reset` clears the selections, discards the files and expires those buttons.
 
 ## Setup
 

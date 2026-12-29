@@ -206,6 +206,11 @@ class Bot:
         await query.answer(ui.expired)
 
     async def _meme_action(self, query, out, chat, ui, panel):
+        if query.data == "download":
+            await query.answer()
+            message_id = query.message.message_id
+            await out.send_document(panel.original, filename=f"meme-{message_id}.jpg", reply_to_message_id=message_id)
+            return
         if query.data == "variant":
             await query.answer()
             await self._generate(out, query.from_user.id, chat, ui, ui.variant_context.format(recipe=panel.recipe))
@@ -308,7 +313,7 @@ class Bot:
             if len(finished) == 1 and len(reply.strip()) <= MessageLimit.CAPTION_LENGTH:
                 caption, reply = reply.strip() or None, ""
             sent = await out.send_photo(picture.data, caption=caption, reply_markup=keyboards.meme(ui))
-            chat.add_panel(sent.message_id, Meme(picture.recipe))
+            chat.add_panel(sent.message_id, Meme(picture.recipe, picture.data))
         previews = [p for p in turn.outbox if p.slug]
         alternatives = ()
         if previews and self.server and turn.searches:

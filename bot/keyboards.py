@@ -33,4 +33,5 @@ def meme(ui):
         [InlineKeyboardButton(ui.edit_button, callback_data="edit"),
          InlineKeyboardButton(ui.change_button, callback_data="change")],
         [InlineKeyboardButton(ui.variant_button, callback_data="variant")],
+        [InlineKeyboardButton(ui.download_button, callback_data="download")],
     ])

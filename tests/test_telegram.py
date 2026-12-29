@@ -22,6 +22,7 @@ class FakeTelegram(BaseRequest):
         self.sent = []   # (method, parameters)
         self.next_id = 100
         self.file = jpeg()
+        self.documents = []
 
     read_timeout = 5
 
@@ -36,6 +37,8 @@ class FakeTelegram(BaseRequest):
         if "/file/" in url:
             return 200, self.file
         parameters = request_data.parameters if request_data else {}
+        if name == "sendDocument":
+            self.documents.append(request_data.multipart_data["document"])
         if name == "getMe":
             result = {"id": 1, "is_bot": True, "first_name": "Mematore", "username": "mematore_test_bot"}
         elif name == "getFile":
@@ -312,6 +315,23 @@ def test_variant_uses_the_right_recipe_once_and_obeys_quota(config, agent, scrip
     assert len(script.requests) == 4 and bot.limit.remaining(7) == 0
 
 
+def test_download_returns_exact_original_without_quota_or_model(monkeypatch):
+    async def render(agent, text, turn, unseen, history):
+        from bot.agent import Picture
+        turn.outbox.append(Picture(original, recipe="{}"))
+        return "ok", []
+
+    original = jpeg((150, 100), "green")
+    monkeypatch.setattr(telegram, "ask", render)
+    fake, bot = talk(Config("123:test", daily_limit=1), None, [message(1, language="it", text="make it")],
+                     [tap(2, 100, "download", user=8)], [tap(3, 100, "download")],
+                     [command(4, "/reset")], [tap(5, 100, "download")])
+    assert fake.keyboards()[0][2][0]["text"] == IT.download_button
+    assert fake.answers() == [EN.expired, None, EN.expired]
+    assert fake.documents == [("meme-100.jpg", original, "image/jpeg")]
+    assert bot.limit.remaining(7) == 0 and not bot.chats[7].panels
+
+
 def test_failed_variant_is_refunded_and_reset_expires_the_button(config, agent, script):
     script.steps = [[("render_meme", {"slug": "drake"})], "done"]
     fake, bot = talk(config, agent, [message(1, text="drake")], [tap(2, 100, "variant")],
@@ -408,6 +428,6 @@ def test_old_things_are_forgotten():
     assert list(chat.photos)[0] == "photo:3" and chat.unseen == list(chat.photos)
     for n in range(MAX_TURNS + 1):
         chat.remember([n])
-        chat.add_panel(n, Meme(str(n)))
+        chat.add_panel(n, Meme(str(n), b"jpeg"))
     assert chat.history == list(range(1, MAX_TURNS + 1)) and chat.unseen == []
     assert list(chat.panels) == list(range(1, MAX_TURNS + 1))

@@ -19,6 +19,7 @@ class Messages:
     edit_button: str
     change_button: str
     variant_button: str
+    download_button: str
     variant_context: str
     edit_prompt: str
     change_prompt: str
@@ -72,6 +73,7 @@ EN = Messages(
     edit_button="✏️ Edit text",
     change_button="🖼 Change template",
     variant_button="🔄 Make a variation · 1 request",
+    download_button="📎 Download original",
     variant_context="Make a new version of this meme with a different joke on the same topic. "
                     "Keep the template and photos. Render it now. Original meme: {recipe}",
     edit_prompt="What should I change? Send the new text or tell me which line to rewrite.",
@@ -141,6 +143,7 @@ IT = Messages(
     edit_button="✏️ Modifica testo",
     change_button="🖼 Cambia template",
     variant_button="🔄 Crea variante · 1 richiesta",
+    download_button="📎 Scarica originale",
     variant_context="Crea una variante di questo meme con una battuta diversa sullo stesso tema. "
                     "Mantieni il template e le foto. Generala subito. Meme originale: {recipe}",
     edit_prompt="Cosa vuoi cambiare? Mandami il nuovo testo o dimmi quale frase riscrivere.",

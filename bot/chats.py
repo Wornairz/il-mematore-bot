@@ -1,6 +1,6 @@
 """What the bot remembers of each chat. All in memory: a restart forgets it."""
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 MAX_PHOTOS = 8
@@ -17,6 +17,7 @@ class Choices:
 @dataclass(frozen=True)
 class Meme:
     recipe: str
+    original: bytes = field(repr=False)
 
 
 class Chat:
@@ -29,7 +30,7 @@ class Chat:
         self.photos = {}             # label -> Photo
         self.unseen = []             # labels the model has not looked at yet
         self.turns = []              # the messages of the last requests
-        self.panels: dict[int, Choices | Meme] = {}   # Telegram message ID -> context without image data
+        self.panels: dict[int, Choices | Meme] = {}   # Telegram message ID -> recent result
         self.pending = ""            # selection to include with the next request
         self.last_random = ""
         self._count = 0
