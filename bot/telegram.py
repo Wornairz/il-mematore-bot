@@ -101,6 +101,9 @@ class Bot:
             reply = ui.examples
         elif name == "privacy":
             reply = ui.privacy.format(turns=MAX_TURNS, photos=MAX_PHOTOS)
+        elif name == "feedback":
+            await out.send_message(ui.feedback, reply_markup=keyboards.feedback(ui, self.config.feedback_url))
+            return
         elif name == "limits":
             reply = ui.limits.format(remaining=self.limit.remaining(update.effective_user.id),
                                      limit=self.limit.limit, offset=self.limit.reset_offset())

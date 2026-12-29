@@ -28,6 +28,7 @@ The bot registers its private chat menu at startup in English and Italian. You c
 | `/reset` | Forgets the conversation and photos in this chat. Telegram messages and the daily counter stay unchanged |
 | `/limits` | Shows how many requests you have left and when the allowance resets |
 | `/privacy` | Explains what the bot keeps, what goes to other services and how to clear the conversation |
+| `/feedback` | Opens a link where you can report a problem or suggest an idea. The bot never forwards your conversation |
 
 Commands never call the language model and work even when you have used all your requests. Only `/random` needs the template server.
 
@@ -80,6 +81,7 @@ The bot and the server only share that address: they can live in different folde
 | `MCP_SERVER_URL` | `http://127.0.0.1:8000/mcp` | the address of the server |
 | `ALLOWED_USERS` | everybody | Telegram ids or usernames, separated by commas |
 | `DAILY_LIMIT` | 50 | requests each person can make in a day |
+| `FEEDBACK_URL` | GitHub issues for this repository | public HTTPS link for feedback |
 
 ## The model
 

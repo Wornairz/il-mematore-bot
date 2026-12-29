@@ -141,7 +141,7 @@ def test_private_command_menus():
         assert params.get("language_code") == language
         assert params["scope"] == {"type": "all_private_chats"}
         assert [c["command"] for c in params["commands"]] == [
-            "start", "help", "examples", "random", "photos", "reset", "limits", "privacy"]
+            "start", "help", "examples", "random", "photos", "reset", "limits", "privacy", "feedback"]
         assert [c["description"] for c in params["commands"]] == list(ui.commands.values())
 
 
@@ -150,6 +150,20 @@ def test_privacy_explains_the_configured_memory_without_using_the_model(language
     fake, bot = talk(Config("123:test", daily_limit=0), None, [command(1, "/privacy", language=language)])
     assert fake.texts() == [ui.privacy.format(turns=MAX_TURNS, photos=MAX_PHOTOS)]
     assert not bot.chats
+
+
+def test_feedback_opens_configured_url_without_forwarding_chat():
+    url = "https://example.org/contact"
+    config = Config.from_env({"TELEGRAM_BOT_TOKEN": "123:test", "LLM_MODEL": "test", "FEEDBACK_URL": url})
+    fake, bot = talk(config, None, [command(1, "/feedback my private report", language="it")])
+    assert fake.texts() == [IT.feedback] and not bot.chats
+    assert fake.keyboards() == [[[{"text": IT.feedback_button, "url": url}]]]
+
+
+@pytest.mark.parametrize("url", ["http://example.org", "https://", "https://name:password@example.org"])
+def test_feedback_rejects_bad_links(url):
+    with pytest.raises(SystemExit, match="FEEDBACK_URL"):
+        Config.from_env({"TELEGRAM_BOT_TOKEN": "123:test", "LLM_MODEL": "test", "FEEDBACK_URL": url})
 
 
 def test_random_browsing_is_free_and_invent_uses_the_tapped_template(config, agent, script, toolset):

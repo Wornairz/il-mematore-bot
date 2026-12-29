@@ -34,6 +34,8 @@ class Messages:
     reset: str
     limits: str
     privacy: str
+    feedback: str
+    feedback_button: str
     low_quota: str
     unknown_command: str
     private: str
@@ -66,6 +68,7 @@ EN = Messages(
         "reset": "Forget this conversation and its photos",
         "limits": "Check today's remaining requests",
         "privacy": "How the bot handles messages and photos",
+        "feedback": "Report a problem or suggest an idea",
     },
     hello=(
         "👋 Hi, I'm Il Mematore! Tell me what you have in mind.\n\n"
@@ -107,8 +110,11 @@ EN = Messages(
         "📸 Send a photo or an album. Add instructions now or later. Use /photos to review or forget them.\n\n"
         "I remember up to {turns} recent exchanges and {photos} photos until I restart.\n\n"
         "/random — Surprise me\n/examples — Requests to try\n/limits — Daily allowance\n/reset — Start fresh\n"
-        "/privacy — How your data is used"
+        "/privacy — How your data is used\n/feedback — Report a problem or suggest an idea"
     ),
+    feedback="💬 Have an idea or found a bug? Open the link below and describe what you expected and what happened. "
+             "Your report may be public. Leave out personal data, photos and keys. I won't forward this chat.",
+    feedback_button="Send feedback",
     privacy=(
         "🔒 Your data in Il Mematore\n\n"
         "Telegram delivers your messages and photos. I use your Telegram ID and username to check access "
@@ -162,6 +168,7 @@ IT = Messages(
         "reset": "Dimentica la conversazione e le foto",
         "limits": "Controlla quante richieste ti restano oggi",
         "privacy": "Come il bot usa messaggi e foto",
+        "feedback": "Segnala un problema o suggerisci un’idea",
     },
     hello=(
         "👋 Ciao, sono Il Mematore! Dimmi che meme hai in mente.\n\n"
@@ -203,8 +210,12 @@ IT = Messages(
         "📸 Mandami una foto o un album. Puoi darmi le istruzioni anche dopo. Usa /photos per gestire le foto.\n\n"
         "Ricordo fino a {turns} scambi e {photos} foto, finché non mi riavviano.\n\n"
         "/random — Sorprendimi\n/examples — Esempi da provare\n/limits — Richieste rimaste\n/reset — Ricomincia da zero\n"
-        "/privacy — Come uso i tuoi dati"
+        "/privacy — Come uso i tuoi dati\n/feedback — Segnala un problema o suggerisci un’idea"
     ),
+    feedback="💬 Hai un’idea o hai trovato un errore? Apri il link e racconta cosa ti aspettavi e cosa è successo. "
+             "La segnalazione potrebbe essere pubblica. Evita dati personali, foto e chiavi API. "
+             "Non inoltro questa chat.",
+    feedback_button="Lascia un feedback",
     privacy=(
         "🔒 I tuoi dati su Il Mematore\n\n"
         "Telegram mi consegna messaggi e foto. Uso il tuo ID Telegram e il nome utente per verificare "

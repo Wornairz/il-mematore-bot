@@ -21,6 +21,10 @@ def gallery(ui):
     return InlineKeyboardMarkup([[InlineKeyboardButton(ui.forget_button, callback_data="forget")]])
 
 
+def feedback(ui, url):
+    return InlineKeyboardMarkup([[InlineKeyboardButton(ui.feedback_button, url=url)]])
+
+
 def templates(ui, choices):
     count = len(choices.templates)
     rows = [[
