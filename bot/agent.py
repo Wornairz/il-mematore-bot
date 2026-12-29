@@ -193,6 +193,12 @@ def build_agent(model, server):
     agent = Agent(model, deps_type=Turn, instructions=INSTRUCTIONS, retries=3, model_settings=MODEL_SETTINGS,
                   toolsets=[server.filtered(lambda ctx, tool: tool.name in SERVER_TOOLS).prepared(_for_the_model)])
 
+    @agent.instructions
+    def available_photos(ctx: RunContext[Turn]) -> str:
+        # A photo can outlive the conversation turn in which it was uploaded.
+        labels = ", ".join(ctx.deps.photos) or "none"
+        return f"Currently available photos by number: {labels}."
+
     @agent.output_validator
     async def show_what_is_proposed(ctx: RunContext[Turn], reply: str) -> str:
         """Whoever is proposed a template has to see it. Small models often just write the names, without calling

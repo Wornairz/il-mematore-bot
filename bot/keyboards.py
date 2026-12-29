@@ -17,6 +17,10 @@ def surprise(ui):
     ])
 
 
+def gallery(ui):
+    return InlineKeyboardMarkup([[InlineKeyboardButton(ui.forget_button, callback_data="forget")]])
+
+
 def templates(ui, choices):
     count = len(choices.templates)
     rows = [[

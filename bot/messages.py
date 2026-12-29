@@ -37,6 +37,14 @@ class Messages:
     unknown_command: str
     private: str
     got_photo: str
+    got_album: str
+    photos_full: str
+    no_photos: str
+    photo_label: str
+    gallery: str
+    forget_button: str
+    forgotten: str
+    old_gallery: str
     unsupported: str
     bad_picture: str
     too_big: str
@@ -50,6 +58,7 @@ EN = Messages(
         "help": "Learn how to make a meme",
         "examples": "Get ideas for your next meme",
         "random": "Discover a random template",
+        "photos": "View or forget your photos",
         "reset": "Forget this conversation and its photos",
         "limits": "Check today's remaining requests",
     },
@@ -90,7 +99,7 @@ EN = Messages(
         "✍️ Give me the exact words or let me write the joke. "
         "Use the buttons to edit the text or switch templates. "
         "Making a variation writes a new joke and uses one request.\n\n"
-        "📸 Send a photo or an album. Tell me what to do in the caption or your next message.\n\n"
+        "📸 Send a photo or an album. Add instructions now or later. Use /photos to review or forget them.\n\n"
         "I remember up to {turns} recent exchanges and {photos} photos until I restart.\n\n"
         "/random — Surprise me\n/examples — Requests to try\n/limits — Daily allowance\n/reset — Start fresh"
     ),
@@ -106,7 +115,16 @@ EN = Messages(
     low_quota="Requests left today: {remaining}. See /limits for details.",
     unknown_command="I don't know that command. Try /help or tell me what meme you want.",
     private="This bot is private. Your Telegram ID is {user_id}.",
-    got_photo="Got it. What should I do with it?",
+    got_photo="Got it! What should I do with this photo? See /photos to review your pictures.",
+    got_album="I received {count} photos. What should I do with them? See /photos for their numbers.",
+    photos_full="Only the last {limit} photos are available. See /photos.",
+    no_photos="I have no photos for this chat. Send a photo or an album to get started.",
+    photo_label="Photo {number}",
+    gallery="📸 Photos available: {count} of {limit}. Try “use photo {number}”. Forgetting photos also clears "
+            "downloads of memes made with them. Your Telegram chat stays intact.",
+    forget_button="Forget all photos",
+    forgotten="I've forgotten your photos and the memes made with them. Your text history is still here.",
+    old_gallery="This gallery is out of date. Open /photos again.",
     unsupported="I can only read text and photos.",
     bad_picture="I can't read that picture. Try sending it as a photo.",
     too_big="That picture is bigger than 20 MB.",
@@ -120,6 +138,7 @@ IT = Messages(
         "help": "Come si crea un meme",
         "examples": "Trova ispirazione per il tuo prossimo meme",
         "random": "Scopri un template a caso",
+        "photos": "Rivedi o dimentica le tue foto",
         "reset": "Dimentica la conversazione e le foto",
         "limits": "Controlla quante richieste ti restano oggi",
     },
@@ -160,7 +179,7 @@ IT = Messages(
         "✍️ Dimmi cosa scrivere o lascia a me la battuta. "
         "Usa i pulsanti per modificare il testo o cambiare template. "
         "«Crea variante» genera una nuova battuta e usa una richiesta.\n\n"
-        "📸 Mandami una foto o un album. Scrivi le istruzioni nella didascalia o nel messaggio successivo.\n\n"
+        "📸 Mandami una foto o un album. Puoi darmi le istruzioni anche dopo. Usa /photos per gestire le foto.\n\n"
         "Ricordo fino a {turns} scambi e {photos} foto, finché non mi riavviano.\n\n"
         "/random — Sorprendimi\n/examples — Esempi da provare\n/limits — Richieste rimaste\n/reset — Ricomincia da zero"
     ),
@@ -176,7 +195,16 @@ IT = Messages(
     low_quota="Richieste rimaste oggi: {remaining}. Controlla /limits per i dettagli.",
     unknown_command="Non conosco questo comando. Prova /help o scrivimi che meme vuoi.",
     private="Questo bot è privato. Il tuo ID Telegram è {user_id}.",
-    got_photo="Ricevuto! Cosa vuoi che faccia con la foto?",
+    got_photo="Foto ricevuta! Come la usiamo? Con /photos puoi rivedere le tue foto.",
+    got_album="Ho ricevuto {count} foto. Come le usiamo? Con /photos puoi vedere i loro numeri.",
+    photos_full="Restano disponibili solo le ultime {limit} foto. Puoi rivederle con /photos.",
+    no_photos="Non ho foto in memoria per questa chat. Mandami una foto o un album per iniziare.",
+    photo_label="Foto {number}",
+    gallery="📸 Foto disponibili: {count} su {limit}. Prova «usa la foto {number}». Se le dimentico, rimuovo "
+            "anche i file dei meme creati con queste foto. La chat su Telegram resta intatta.",
+    forget_button="Dimentica tutte le foto",
+    forgotten="Ho rimosso le foto e i file dei meme creati con quelle foto. Ho conservato la cronologia testuale.",
+    old_gallery="Questa galleria non è aggiornata. Riapri /photos.",
     unsupported="Posso leggere solo messaggi di testo e foto.",
     bad_picture="Non riesco a leggere questa immagine. Prova a mandarla come foto.",
     too_big="Questa immagine supera i 20 MB.",

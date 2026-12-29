@@ -38,15 +38,19 @@ async def register_commands(bot):
 async def send_previews(out, pictures):
     """Keep the same order and numbers in the album and the conversation."""
     captions = [f"{i}. {p.caption}" for i, p in enumerate(pictures, 1)]
-    if len(pictures) > 1:
-        media = [InputMediaPhoto(p.data, caption=c) for p, c in zip(pictures, captions)]
+    await send_album(out, [(p.data, c) for p, c in zip(pictures, captions)])
+
+
+async def send_album(out, photos):
+    if len(photos) > 1:
+        media = [InputMediaPhoto(data, caption=c) for data, c in photos]
         try:
             await out.send_media_group(media)
             return
         except BadRequest:
             log.warning("Telegram rejected the album, sending individual previews", exc_info=True)
-    for picture, caption in zip(pictures, captions):
-        await out.send_photo(picture.data, caption=caption)
+    for data, caption in photos:
+        await out.send_photo(data, caption=caption)
 
 
 @asynccontextmanager
@@ -113,12 +117,14 @@ class Bot:
         elif name == "limits":
             reply = ui.limits.format(remaining=self.limit.remaining(update.effective_user.id),
                                      limit=self.limit.limit, offset=self.limit.reset_offset())
-        elif name in ("reset", "random"):
+        elif name in ("reset", "random", "photos"):
             chat = self.chats[out.id]
             async with chat.lock:
                 if name == "reset":
                     chat.reset()
                     await out.send_message(ui.reset)
+                elif name == "photos":
+                    await self._photos(out, chat, ui)
                 else:
                     await self._random(out, chat, ui)
             return
@@ -146,7 +152,14 @@ class Bot:
         async with chat.lock:
             panel = chat.panels.get(query.message.message_id)
             try:
-                if query.data == "random":
+                if query.data == "forget":
+                    if query.message.message_id != chat.gallery_id:
+                        await query.answer(ui.old_gallery)
+                        return
+                    await query.answer()
+                    chat.forget_photos()
+                    await out.send_message(ui.forgotten)
+                elif query.data == "random":
                     await query.answer()
                     await self._random(out, chat, ui)
                 elif isinstance(panel, Choices):
@@ -158,6 +171,18 @@ class Bot:
             except Exception:
                 log.exception("Button action failed")
                 await out.send_message(ui.failed)
+
+    async def _photos(self, out, chat, ui):
+        if not chat.photos:
+            await out.send_message(ui.no_photos)
+            return
+        previews = [(photo.preview, ui.photo_label.format(number=label.split(":")[1]))
+                    for label, photo in chat.photos.items()]
+        await send_album(out, previews)
+        first = next(iter(chat.photos)).split(":")[1]
+        text = ui.gallery.format(count=len(previews), limit=MAX_PHOTOS, number=first)
+        sent = await out.send_message(text, reply_markup=keyboards.gallery(ui))
+        chat.gallery_id = sent.message_id
 
     async def _random(self, out, chat, ui):
         try:
@@ -275,12 +300,15 @@ class Bot:
         if text and not self.limit.remaining(user):
             await out.send_message(ui.limit_reached)
             return
+        before = len(chat.photos)
         for message in messages:
             if problem := await self._add_photo(message, chat, ui):
                 await out.send_message(problem)
                 return
+        if before + len(messages) > MAX_PHOTOS and any(m.photo or m.document for m in messages):
+            await out.send_message(ui.photos_full.format(limit=MAX_PHOTOS))
         if not text:
-            await out.send_message(ui.got_photo)
+            await out.send_message(ui.got_photo if len(messages) == 1 else ui.got_album.format(count=len(messages)))
             return
         if chat.pending:
             text = f"{chat.pending}\n{text}"

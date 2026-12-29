@@ -24,6 +24,7 @@ The bot registers its private chat menu at startup in English and Italian. You c
 | `/help` | Explains how to find, create and edit memes and use photos |
 | `/examples` | Gives you sample requests to try |
 | `/random` | Picks a random topic, then a template from up to 20 search matches. Browse for free or ask the bot to write a joke for one request |
+| `/photos` | Shows numbered previews of the last 8 uploads. Forgetting them removes their previews from model history and expires memes that used them, while keeping text history |
 | `/reset` | Forgets the conversation and photos in this chat. Telegram messages and the daily counter stay unchanged |
 | `/limits` | Shows how many requests you have left and when the allowance resets |
 

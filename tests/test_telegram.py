@@ -141,7 +141,7 @@ def test_private_command_menus():
         assert params.get("language_code") == language
         assert params["scope"] == {"type": "all_private_chats"}
         assert [c["command"] for c in params["commands"]] == [
-            "start", "help", "examples", "random", "reset", "limits"]
+            "start", "help", "examples", "random", "photos", "reset", "limits"]
         assert [c["description"] for c in params["commands"]] == list(ui.commands.values())
 
 
@@ -349,6 +349,44 @@ def test_a_photo_alone_waits_for_what_to_do_with_it(config, agent, script, serve
     assert content[0] == "photo:1:" and isinstance(content[1], BinaryContent) and content[2] == "mettila su drake"
     assert server.calls("render_meme")[0]["arguments"]["images"][0].startswith("data:image/webp")
     assert bot.chats[7].unseen == []
+
+
+def test_photo_gallery_is_local_and_old_buttons_cannot_delete_new_uploads(monkeypatch):
+    monkeypatch.setattr(telegram, "ALBUM_WAIT", 0.01)
+    fake, bot = talk(Config("123:test", daily_limit=0), None,
+                     [command(1, "/photos")], [message(2, **photo(media_group_id="g")),
+                                              message(3, **photo(media_group_id="g"))],
+                     [command(4, "/photos", language="it")], [message(5, **photo())],
+                     [tap(6, 104, "forget")], [command(7, "/photos", user=8)])
+    media = next(p["media"] for name, p in fake.sent if name == "sendMediaGroup")
+    assert [item["caption"] for item in media] == ["Foto 1", "Foto 2"]
+    assert fake.texts() == [EN.no_photos, EN.got_album.format(count=2),
+                            IT.gallery.format(count=2, limit=MAX_PHOTOS, number=1), EN.got_photo, EN.no_photos]
+    assert fake.answers() == [EN.old_gallery] and len(bot.chats[7].photos) == 3
+
+
+def test_forget_photos_also_removes_history_previews_and_related_downloads(config, agent, script):
+    script.steps = [[("render_meme", {"slug": "drake", "images": ["photo:1"]})], "done", "ok"]
+    fake, bot = talk(config, agent, [message(1, **photo(caption="make it"))], [command(2, "/photos")],
+                     [tap(3, 102, "forget")], [tap(4, 100, "download")], [command(5, "/photos")],
+                     [message(6, text="next")], [message(7, **photo())])
+    assert fake.answers() == [None, EN.expired] and not fake.documents
+    assert EN.forgotten in fake.texts() and EN.no_photos in fake.texts()
+    assert "make it" in str(script.requests[-1][0]) and "BinaryContent" not in str(script.requests[-1][0])
+    assert list(bot.chats[7].photos) == ["photo:2"]
+
+
+def test_oldest_preview_expires_with_its_photo(config, agent, script, monkeypatch):
+    monkeypatch.setattr(telegram, "ALBUM_WAIT", 0.01)
+    script.steps = ["ok", "done"]
+    album = [message(n, **photo(media_group_id="g")) for n in range(2, 2 + MAX_PHOTOS)]
+    fake, bot = talk(config, agent, [message(1, **photo(caption="my photo"))], album,
+                     [message(12, text="next")])
+    assert EN.photos_full.format(limit=MAX_PHOTOS) in fake.texts()
+    assert "photo:1:" not in str(script.requests[-1][0])
+    available = script.requests[-1][1].instructions.split("Currently available")[-1]
+    assert "photo:2" in available and "photo:1" not in available
+    assert len(bot.chats[7].photos) == MAX_PHOTOS
 
 
 def test_an_album_is_one_request(config, agent, script, monkeypatch):
