@@ -1,16 +1,17 @@
-"""The Telegram side: private chats, text and photos, no commands."""
+"""The Telegram side: private chats, commands, text and photos."""
 import asyncio
 import logging
 from collections import defaultdict
 from contextlib import asynccontextmanager, suppress
 
-from telegram import Update
+from telegram import BotCommand, BotCommandScopeAllPrivateChats, Update
 from telegram.constants import ChatAction, MessageLimit
-from telegram.ext import Application, CommandHandler, MessageHandler, filters
+from telegram.error import TelegramError
+from telegram.ext import Application, MessageHandler, filters
 
 from .agent import Turn, ask
-from .chats import Chat, DailyLimit
-from .messages import messages_for
+from .chats import MAX_PHOTOS, MAX_TURNS, Chat, DailyLimit
+from .messages import EN, IT, messages_for
 from .photos import Photo
 
 log = logging.getLogger(__name__)
@@ -21,6 +22,16 @@ ALBUM_WAIT = 1.5                  # the photos of an album arrive one message at
 
 def _messages(update):
     return messages_for(update.effective_user.language_code)
+
+
+async def register_commands(bot):
+    for language, ui in ((None, EN), ("it", IT)):
+        commands = [BotCommand(name, description) for name, description in ui.commands.items()]
+        try:
+            await bot.set_my_commands(commands, scope=BotCommandScopeAllPrivateChats(), language_code=language)
+        except TelegramError:
+            # Commands still work by typing them if Telegram cannot update the menu.
+            log.exception("Could not register the %s command menu", language or "default")
 
 
 @asynccontextmanager
@@ -53,9 +64,32 @@ class Bot:
         await update.effective_chat.send_message(_messages(update).private.format(user_id=user.id))
         return False
 
-    async def start(self, update, context):
-        if await self._allowed(update):
-            await update.effective_chat.send_message(_messages(update).hello)
+    async def command(self, update, context):
+        name, _, target = update.effective_message.text.split()[0][1:].lower().partition("@")
+        if target and target != context.bot.username.lower():
+            return
+        if not await self._allowed(update):
+            return
+        ui = _messages(update)
+        out = update.effective_chat
+        if name == "start":
+            reply = ui.hello
+        elif name == "help":
+            reply = ui.help.format(turns=MAX_TURNS, photos=MAX_PHOTOS)
+        elif name == "examples":
+            reply = ui.examples
+        elif name == "limits":
+            reply = ui.limits.format(remaining=self.limit.remaining(update.effective_user.id),
+                                     limit=self.limit.limit, offset=self.limit.reset_offset())
+        elif name == "reset":
+            chat = self.chats[out.id]
+            async with chat.lock:
+                chat.reset()
+                await out.send_message(ui.reset)
+            return
+        else:
+            reply = ui.unknown_command
+        await out.send_message(reply)
 
     async def unsupported(self, update, context):
         if await self._allowed(update):
@@ -101,17 +135,19 @@ class Bot:
     async def _answer(self, update, chat, messages):
         out = update.effective_chat
         ui = _messages(update)
+        user = update.effective_user.id
+        text = "\n".join(t for m in messages if (t := m.text or m.caption)).strip()
+        if text and not self.limit.remaining(user):
+            await out.send_message(ui.limit_reached)
+            return
         for message in messages:
             if problem := await self._add_photo(message, chat, ui):
                 await out.send_message(problem)
                 return
-        text = "\n".join(t for m in messages if (t := m.text or m.caption)).strip()
         if not text:
             await out.send_message(ui.got_photo)
             return
-        if not self.limit.take(update.effective_user.id):
-            await out.send_message(ui.limit_reached)
-            return
+        self.limit.take(user)
         turn = Turn(photos=dict(chat.photos))
         async with typing(out):
             try:
@@ -119,7 +155,13 @@ class Bot:
                 chat.remember(new)
             except Exception:
                 log.exception("The agent failed")
+                if not turn.outbox:
+                    self.limit.refund(user)
                 reply = ui.failed
+            else:
+                remaining = self.limit.remaining(user)
+                if remaining in (1, 5) and remaining < self.limit.limit:
+                    reply = f"{reply.strip()}\n\n{ui.low_quota.format(remaining=remaining)}"
         # Also after a failure: a meme made before it is still good.
         for picture in turn.outbox:
             await out.send_photo(picture.data, caption=picture.caption or None)
@@ -133,7 +175,7 @@ def build_application(config, agent, builder=None):
     app = builder.token(config.telegram_token).concurrent_updates(True).build()
     bot = Bot(config, agent)
     private = filters.ChatType.PRIVATE & filters.UpdateType.MESSAGE
-    app.add_handler(CommandHandler("start", bot.start, filters=private))
+    app.add_handler(MessageHandler(private & filters.COMMAND, bot.command))
     app.add_handler(MessageHandler(private & (filters.TEXT | filters.PHOTO | filters.Document.IMAGE), bot.message))
     app.add_handler(MessageHandler(private, bot.unsupported))
     app.bot_data["bot"] = bot
@@ -144,6 +186,7 @@ async def run(config, agent):
     """Receives messages until interrupted."""
     app = build_application(config, agent)
     async with app:
+        await register_commands(app.bot)
         await app.start()
         await app.updater.start_polling(allowed_updates=[Update.MESSAGE])
         log.info("@%s is running. Stop it with Ctrl+C.", app.bot.username)

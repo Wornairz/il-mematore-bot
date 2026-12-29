@@ -14,6 +14,20 @@ Telegram  <->  bot (+ model)  <->  Il Mematore server  <->  meme-dataset
 
 It asks Telegram for new messages (long polling), so it runs on any computer with no public address. It answers as long as it is running.
 
+## Commands
+
+The bot registers its private chat menu at startup in English and Italian. You can also type the commands directly.
+
+| Command | What it does |
+|---|---|
+| `/start` | Shows the welcome message and keeps your current conversation |
+| `/help` | Explains how to find, create and edit memes and use photos |
+| `/examples` | Gives you sample requests to try |
+| `/reset` | Forgets the conversation and photos in this chat. Telegram messages and the daily counter stay unchanged |
+| `/limits` | Shows how many requests you have left and when the allowance resets |
+
+Commands, including unknown ones, are handled locally. They work even when you have used all your requests.
+
 ## Setup
 
 1. Install [Il Mematore](https://github.com/Wornairz/il-mematore-server#installation) and start it over HTTP, from its folder:
@@ -63,6 +77,10 @@ For Cloudflare Workers AI use `cloudflare:@cf/meta/llama-4-scout-17b-16e-instruc
 ## Cost and access
 
 With a paid provider every request is charged to your account, and anybody who finds the bot's name can write to it. Set `ALLOWED_USERS` to keep it among friends, and a spending limit with the provider.
+
+The bot counts one request per text message or captioned photo or album sent to the model. Photos without instructions are free to send. If the agent fails without producing any images, the bot restores the request to your allowance. Provider charges may still apply.
+
+The bot warns you at 5 and 1 requests left. The counter resets at midnight on the server and when the bot restarts.
 
 ## What it keeps
 

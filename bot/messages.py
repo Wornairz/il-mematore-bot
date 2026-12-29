@@ -4,7 +4,14 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Messages:
+    commands: dict[str, str]
     hello: str
+    help: str
+    examples: str
+    reset: str
+    limits: str
+    low_quota: str
+    unknown_command: str
     private: str
     got_photo: str
     unsupported: str
@@ -15,26 +22,90 @@ class Messages:
 
 
 EN = Messages(
-    hello="Hi! Tell me which meme you are looking for, or what to write on it. "
-          "You can send photos too, to put them in the meme.",
+    commands={
+        "start": "Meet Il Mematore",
+        "help": "Learn how to make a meme",
+        "examples": "Get ideas for your next meme",
+        "reset": "Forget this conversation and its photos",
+        "limits": "Check today's remaining requests",
+    },
+    hello=(
+        "👋 Hi, I'm Il Mematore! Tell me what you have in mind.\n\n"
+        "🔍 “What's the meme with the dog in a burning room?”\n"
+        "✍️ “Make a Drake meme. No to studying, yes to Minecraft.”\n"
+        "📸 Send a photo and tell me where to put it.\n\n"
+        "Try /examples for ideas or /help for a quick guide."
+    ),
+    help=(
+        "🔍 Describe a scene, name a meme or tell me what happened. "
+        "If I show you several options, say “use the second one”.\n\n"
+        "✍️ Give me the exact words or let me write the joke. "
+        "You can ask for changes afterwards, like “make the last line shorter”.\n\n"
+        "📸 Send a photo or an album. Tell me what to do in the caption or your next message.\n\n"
+        "I remember up to {turns} recent exchanges and {photos} photos until I restart.\n\n"
+        "/examples — Requests to try\n/limits — Daily allowance\n/reset — Start fresh"
+    ),
+    examples=(
+        "💡 Try one of these messages\n\n"
+        "“Find the meme with a guy sweating over two red buttons.”\n\n"
+        "“Make a meme about a meeting that could have been an email. You pick the template.”\n\n"
+        "“On Drake, put ‘go to bed early’ at the top and ‘one more episode’ at the bottom.”\n\n"
+        "Afterwards, try “keep the picture but change the last line to ‘one more season’”."
+    ),
+    reset="🧹 I've forgotten this conversation and its photos. Your Telegram messages and daily allowance are unchanged.",
+    limits="📊 Requests left today: {remaining} of {limit}.\nResets at midnight server time (UTC{offset}).",
+    low_quota="Requests left today: {remaining}. See /limits for details.",
+    unknown_command="I don't know that command. Try /help or tell me what meme you want.",
     private="This bot is private. Your Telegram ID is {user_id}.",
     got_photo="Got it. What should I do with it?",
     unsupported="I can only read text and photos.",
     bad_picture="I can't read that picture. Try sending it as a photo.",
     too_big="That picture is bigger than 20 MB.",
-    limit_reached="You reached today's limit. Try again tomorrow.",
+    limit_reached="You reached today's limit. Check /limits to see when it resets.",
     failed="Sorry, something went wrong. Try again in a moment.",
 )
 
 IT = Messages(
-    hello="Ciao! Dimmi che meme cerchi o cosa vuoi scriverci. "
-          "Puoi anche mandarmi delle foto da inserire nel meme.",
+    commands={
+        "start": "Scopri Il Mematore",
+        "help": "Come si crea un meme",
+        "examples": "Trova ispirazione per il tuo prossimo meme",
+        "reset": "Dimentica la conversazione e le foto",
+        "limits": "Controlla quante richieste ti restano oggi",
+    },
+    hello=(
+        "👋 Ciao, sono Il Mematore! Dimmi che meme hai in mente.\n\n"
+        "🔍 «Come si chiama quello del cane nella stanza in fiamme?»\n"
+        "✍️ «Fammi un Drake con no a studiare e sì a Minecraft.»\n"
+        "📸 Mandami una foto e dimmi dove inserirla.\n\n"
+        "Prova /examples per qualche idea o /help per una guida rapida."
+    ),
+    help=(
+        "🔍 Descrivimi la scena, dimmi il nome del meme o raccontami cosa ti è successo. "
+        "Se ti mostro più proposte, puoi dirmi «usa il secondo».\n\n"
+        "✍️ Dimmi cosa scrivere o lascia a me la battuta. "
+        "Puoi chiedermi modifiche anche dopo, per esempio «accorcia l’ultima frase».\n\n"
+        "📸 Mandami una foto o un album. Scrivi le istruzioni nella didascalia o nel messaggio successivo.\n\n"
+        "Ricordo fino a {turns} scambi e {photos} foto, finché non mi riavviano.\n\n"
+        "/examples — Esempi da provare\n/limits — Richieste rimaste\n/reset — Ricomincia da zero"
+    ),
+    examples=(
+        "💡 Prova a scrivermi così\n\n"
+        "«Trova quel meme del tizio sudato davanti a due pulsanti rossi.»\n\n"
+        "«Fammi un meme su una riunione che poteva essere una mail. Scegli tu il template.»\n\n"
+        "«Su Drake scrivi “andare a letto presto” sopra e “ancora un episodio” sotto.»\n\n"
+        "Poi prova con «tieni la stessa immagine ma cambia l’ultima frase in “ancora una stagione”»."
+    ),
+    reset="🧹 Ho dimenticato la conversazione e le foto. I messaggi su Telegram e la quota giornaliera restano invariati.",
+    limits="📊 Richieste rimaste oggi: {remaining} su {limit}.\nLa quota si rinnova a mezzanotte sul server (UTC{offset}).",
+    low_quota="Richieste rimaste oggi: {remaining}. Controlla /limits per i dettagli.",
+    unknown_command="Non conosco questo comando. Prova /help o scrivimi che meme vuoi.",
     private="Questo bot è privato. Il tuo ID Telegram è {user_id}.",
     got_photo="Ricevuto! Cosa vuoi che faccia con la foto?",
     unsupported="Posso leggere solo messaggi di testo e foto.",
     bad_picture="Non riesco a leggere questa immagine. Prova a mandarla come foto.",
     too_big="Questa immagine supera i 20 MB.",
-    limit_reached="Hai raggiunto il limite di oggi. Riprova domani.",
+    limit_reached="Hai raggiunto il limite di oggi. Controlla /limits per sapere quando si rinnova.",
     failed="Qualcosa è andato storto. Riprova tra poco.",
 )
 

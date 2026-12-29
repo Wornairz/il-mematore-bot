@@ -41,6 +41,9 @@ class FakeTelegram(BaseRequest):
             result = {"file_id": parameters["file_id"], "file_unique_id": "u", "file_path": "photos/1.jpg"}
         elif name == "sendChatAction":
             result = True
+        elif name == "setMyCommands":
+            self.sent.append((name, parameters))
+            result = True
         else:
             self.sent.append((name, parameters))
             result = {"message_id": 100, "date": 0, "chat": {"id": 7, "type": "private"}}
@@ -64,6 +67,11 @@ def photo(**more):
     return {"photo": [{"file_id": "f", "file_unique_id": "u", "width": 1200, "height": 900, "file_size": 1000}], **more}
 
 
+def command(n, text, **kwargs):
+    entity = {"type": "bot_command", "offset": 0, "length": len(text.split()[0])}
+    return message(n, text=text, entities=[entity], **kwargs)
+
+
 def talk(config, agent, *batches):
     """Delivers the updates: those of one batch arrive together. Returns the fake Telegram and the bot."""
     fake = FakeTelegram()
@@ -85,9 +93,69 @@ def user_content(request):
     return [p.content for m in messages for p in m.parts if isinstance(p, UserPromptPart)][-1]
 
 
-def test_start_needs_no_model(config, agent, script):
-    fake, _ = talk(config, agent, [message(1, text="/start", entities=[{"type": "bot_command", "offset": 0, "length": 6}])])
-    assert fake.texts() == [EN.hello] and not script.requests
+@pytest.mark.parametrize("language, ui", [(None, EN), ("it-IT", IT)])
+def test_commands_are_local_even_without_quota(language, ui):
+    commands = ["/start", "/help@mematore_test_bot", "/examples", "/reset", "/limits", "/oops", "/help@other_bot"]
+    fake, bot = talk(Config("123:test", daily_limit=0), None,
+                     *[[command(i, text, language=language)] for i, text in enumerate(commands, 1)])
+    assert fake.texts() == [ui.hello, ui.help.format(turns=MAX_TURNS, photos=MAX_PHOTOS), ui.examples, ui.reset,
+                            ui.limits.format(remaining=0, limit=0, offset=bot.limit.reset_offset()), ui.unknown_command]
+    assert not bot.chats[7].history
+
+
+def test_private_command_menus():
+    fake = FakeTelegram()
+
+    async def register():
+        builder = Application.builder().request(fake).get_updates_request(fake)
+        async with telegram.build_application(Config("123:test"), None, builder) as app:
+            await telegram.register_commands(app.bot)
+
+    asyncio.run(register())
+    assert [name for name, _ in fake.sent] == ["setMyCommands", "setMyCommands"]
+    for (_, params), (language, ui) in zip(fake.sent, [(None, EN), ("it", IT)]):
+        assert params.get("language_code") == language
+        assert params["scope"] == {"type": "all_private_chats"}
+        assert [c["command"] for c in params["commands"]] == ["start", "help", "examples", "reset", "limits"]
+        assert [c["description"] for c in params["commands"]] == list(ui.commands.values())
+
+
+def test_commands_respect_access_and_chat_type():
+    fake, bot = talk(Config("123:test", allowed_users=frozenset({"other"})), None,
+                     [command(1, "/help", chat_type="group"), command(2, "/reset")])
+    assert fake.texts() == [EN.private.format(user_id=7)]
+    assert not bot.chats
+
+
+def test_reset_waits_for_pending_work_and_preserves_quota(monkeypatch):
+    async def ask(agent, text, turn, unseen, history):
+        await asyncio.sleep(0)
+        return "ok", [text]
+
+    monkeypatch.setattr(telegram, "ask", ask)
+    fake, bot = talk(Config("123:test", daily_limit=1), None,
+                     [message(1, user=8, **photo())],
+                     [message(2, **photo(caption="private")), command(3, "/reset"), message(4, text="next")])
+    assert fake.texts() == [EN.got_photo, "ok", EN.reset, EN.limit_reached]
+    chat = bot.chats[7]
+    assert not chat.history and not chat.photos and not chat.unseen
+    assert bot.chats[8].photos
+    assert bot.limit.remaining(7) == 0
+
+
+def test_quota_warnings_and_unknown_commands(monkeypatch):
+    async def ask(agent, text, turn, unseen, history):
+        return "ok", [text]
+
+    monkeypatch.setattr(telegram, "ask", ask)
+    fake, bot = talk(Config("123:test", daily_limit=6), None,
+                     [command(1, "/oops")], [command(2, "/limits")],
+                     *[[message(n, text="meme", language="it")] for n in range(3, 8)])
+    assert fake.texts() == [EN.unknown_command, EN.limits.format(remaining=6, limit=6, offset=bot.limit.reset_offset()),
+                            "ok\n\n" + IT.low_quota.format(remaining=5), "ok", "ok", "ok",
+                            "ok\n\n" + IT.low_quota.format(remaining=1)]
+    assert bot.limit.remaining(7) == 1
+    assert bot.chats[7].history == ["meme"] * 5
 
 
 @pytest.mark.parametrize("code, expected", [("it", IT), ("IT-ch", IT), ("en-US", EN), ("fr", EN), (None, EN)])
@@ -171,17 +239,25 @@ def test_strangers_are_turned_away(config, agent, script):
 def test_the_daily_limit(config, agent, script):
     config.daily_limit = 1
     script.steps = ["ok"]
-    fake, _ = talk(config, agent, [message(1, text="a")], [message(2, text="b")])
+    fake, bot = talk(config, agent, [message(1, text="a")], [message(2, **photo(caption="b"))])
     assert fake.texts() == ["ok", EN.limit_reached]
-    days = iter([date(2026, 1, 1), date(2026, 1, 1), date(2026, 1, 1), date(2026, 1, 2), date(2026, 1, 2)])
-    limit = DailyLimit(1, today=lambda: next(days))
-    assert [limit.take(1), limit.take(1), limit.take(1)] == [True, False, True]
+    assert not bot.chats[7].photos
+
+
+def test_quota_resets_at_midnight():
+    day = date(2026, 1, 1)
+    limit = DailyLimit(1, today=lambda: day)
+    assert limit.take(1) and not limit.take(1)
+    assert limit.remaining(1) == 0 and limit.remaining(2) == 1
+    day = date(2026, 1, 2)
+    assert limit.remaining(1) == 1 and limit.take(1)
 
 
 def test_a_failure_of_the_model_is_said(config, agent, script):
     script.steps = []   # the model has nothing to say: it raises
     fake, bot = talk(config, agent, [message(1, text="drake")])
     assert fake.texts() == [EN.failed] and bot.chats[7].turns == []
+    assert bot.limit.remaining(7) == config.daily_limit
 
 
 def test_old_things_are_forgotten():
