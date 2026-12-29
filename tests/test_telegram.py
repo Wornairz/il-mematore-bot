@@ -20,6 +20,7 @@ from conftest import jpeg
 class FakeTelegram(BaseRequest):
     def __init__(self):
         self.sent = []   # (method, parameters)
+        self.next_id = 100
         self.file = jpeg()
 
     read_timeout = 5
@@ -41,14 +42,17 @@ class FakeTelegram(BaseRequest):
             result = {"file_id": parameters["file_id"], "file_unique_id": "u", "file_path": "photos/1.jpg"}
         elif name == "sendChatAction":
             result = True
-        elif name == "setMyCommands":
+        elif name in ("setMyCommands", "answerCallbackQuery"):
             self.sent.append((name, parameters))
             result = True
         else:
             self.sent.append((name, parameters))
-            result = {"message_id": 100, "date": 0, "chat": {"id": 7, "type": "private"}}
+            result = {"message_id": self.next_id, "date": 1, "chat": {"id": parameters["chat_id"], "type": "private"}}
             if name == "sendMediaGroup":
-                result = [dict(result, message_id=100 + i) for i in range(len(parameters["media"]))]
+                result = [dict(result, message_id=self.next_id + i) for i in range(len(parameters["media"]))]
+                self.next_id += len(result)
+            else:
+                self.next_id += 1
         return 200, json.dumps({"ok": True, "result": result}).encode()
 
     def texts(self):
@@ -56,6 +60,12 @@ class FakeTelegram(BaseRequest):
 
     def pictures(self):
         return [p for name, p in self.sent if name == "sendPhoto"]
+
+    def answers(self):
+        return [p.get("text") for name, p in self.sent if name == "answerCallbackQuery"]
+
+    def keyboards(self):
+        return [p["reply_markup"]["inline_keyboard"] for _, p in self.sent if "reply_markup" in p]
 
 
 def message(n, user=7, chat_type="private", language=None, **content):
@@ -72,6 +82,14 @@ def photo(**more):
 def command(n, text, **kwargs):
     entity = {"type": "bot_command", "offset": 0, "length": len(text.split()[0])}
     return message(n, text=text, entities=[entity], **kwargs)
+
+
+def tap(n, message_id, data, **kwargs):
+    source = message(message_id, **kwargs)["message"]
+    user = source.pop("from")
+    source["date"] = 1
+    return {"update_id": n, "callback_query": {"id": str(n), "from": user, "message": source,
+                                              "chat_instance": "chat", "data": data}}
 
 
 def talk(config, agent, *batches):
@@ -120,6 +138,14 @@ def test_private_command_menus():
         assert params["scope"] == {"type": "all_private_chats"}
         assert [c["command"] for c in params["commands"]] == ["start", "help", "examples", "reset", "limits"]
         assert [c["description"] for c in params["commands"]] == list(ui.commands.values())
+
+
+def test_welcome_shortcuts_work_without_quota():
+    fake, _ = talk(Config("123:test", daily_limit=0), None, [command(1, "/start", language="it")],
+                   [tap(2, 100, "examples", language="it")], [tap(3, 100, "help", language="it")])
+    assert [b["text"] for b in fake.keyboards()[0][0]] == [IT.examples_button, IT.help_button]
+    assert fake.answers() == [None, None]
+    assert fake.texts() == [IT.hello, IT.examples, IT.help.format(turns=MAX_TURNS, photos=MAX_PHOTOS)]
 
 
 def test_commands_respect_access_and_chat_type():
@@ -182,6 +208,29 @@ def test_proposals_are_numbered_in_reply_order(config, agent, script):
     assert [name for name, _ in fake.sent] == ["sendMediaGroup", "sendMessage"]
     assert [item["caption"] for item in fake.sent[0][1]["media"]] == ["1. Doge", "2. Drake"]
     assert "doge, drake" in str(bot.chats[7].history)
+    assert [b["callback_data"] for b in fake.keyboards()[0][0]] == ["pick:1", "pick:2"]
+
+
+def test_selection_follows_the_original_message_and_only_the_next_request(config, agent, script):
+    script.steps = ["Doge or Drake?", "Two Buttons", "done", "ok"]
+    fake, bot = talk(config, agent, [message(1, text="ideas")], [message(2, text="more")],
+                     [tap(3, 102, "pick:2", language="it")], [message(4, **photo())],
+                     [message(5, text="scrivi ciao")], [message(6, text="altro")])
+    assert fake.answers() == [None]
+    assert IT.selected.format(name="Drake") in fake.texts()
+    assert user_content(script.requests[2])[-1] == IT.selection_context.format(slug="drake") + "\nscrivi ciao"
+    assert user_content(script.requests[3]) == ["altro"]
+    assert bot.limit.remaining(7) == config.daily_limit - 4
+
+
+def test_invalid_or_expired_selections_are_harmless(config, agent, script):
+    script.steps = ["Drake"]
+    fake, bot = talk(config, agent, [message(1, text="ideas")], [tap(2, 101, "pick:2")],
+                     [tap(3, 101, "pick:1", user=8)], [tap(4, 101, "pick:1", chat_type="group")],
+                     [tap(5, 101, "pick:1")], [command(6, "/reset")], [tap(7, 101, "pick:1")])
+    assert fake.answers() == [EN.expired] * 3 + [None, EN.expired]
+    assert not bot.chats[7].pending and not bot.chats[7].panels
+    assert len(script.requests) == 1
 
 
 def test_single_preview_is_a_photo(config, agent, script):

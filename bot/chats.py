@@ -1,9 +1,15 @@
 """What the bot remembers of each chat. All in memory: a restart forgets it."""
 import asyncio
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
 MAX_PHOTOS = 8
 MAX_TURNS = 6   # older requests are forgotten: every turn kept is paid again at each request
+
+
+@dataclass(frozen=True)
+class Choices:
+    templates: tuple[tuple[str, str], ...]   # (slug, name) in the order shown
 
 
 class Chat:
@@ -16,7 +22,14 @@ class Chat:
         self.photos = {}             # label -> Photo
         self.unseen = []             # labels the model has not looked at yet
         self.turns = []              # the messages of the last requests
+        self.panels = {}             # Telegram message ID -> button context, without image data
+        self.pending = ""            # selection to include with the next request
         self._count = 0
+
+    def add_panel(self, message_id, panel):
+        self.panels[message_id] = panel
+        if len(self.panels) > MAX_TURNS:
+            del self.panels[next(iter(self.panels))]
 
     def add_photo(self, photo):
         self._count += 1
@@ -35,6 +48,7 @@ class Chat:
     def remember(self, messages):
         self.turns = [*self.turns, messages][-MAX_TURNS:]
         self.unseen = []
+        self.pending = ""
 
 
 class DailyLimit:

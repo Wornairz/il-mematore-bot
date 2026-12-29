@@ -6,6 +6,13 @@ from dataclasses import dataclass
 class Messages:
     commands: dict[str, str]
     hello: str
+    examples_button: str
+    help_button: str
+    use_button: str
+    selected: str
+    selection_context: str
+    expired: str
+    busy: str
     help: str
     examples: str
     reset: str
@@ -36,9 +43,16 @@ EN = Messages(
         "📸 Send a photo and tell me where to put it.\n\n"
         "Try /examples for ideas or /help for a quick guide."
     ),
+    examples_button="💡 Examples",
+    help_button="❓ Help",
+    use_button="Use this template",
+    selected="You picked {name}. What should I write on it? You can also ask me to come up with the joke.",
+    selection_context="Selected template: {slug}. Use it unless I ask for something else.",
+    expired="This button has expired. Ask me to show the meme again.",
+    busy="I'm still working on your last request. Try again in a moment.",
     help=(
         "🔍 Describe a scene, name a meme or tell me what happened. "
-        "If I show you several options, say “use the second one”.\n\n"
+        "Tap a number or say “use the second one”.\n\n"
         "✍️ Give me the exact words or let me write the joke. "
         "You can ask for changes afterwards, like “make the last line shorter”.\n\n"
         "📸 Send a photo or an album. Tell me what to do in the caption or your next message.\n\n"
@@ -80,9 +94,16 @@ IT = Messages(
         "📸 Mandami una foto e dimmi dove inserirla.\n\n"
         "Prova /examples per qualche idea o /help per una guida rapida."
     ),
+    examples_button="💡 Esempi",
+    help_button="❓ Guida",
+    use_button="Usa questo template",
+    selected="Hai scelto {name}. Cosa ci scriviamo? Puoi anche lasciarmi inventare la battuta.",
+    selection_context="Template selezionato: {slug}. Usalo a meno che non ti chieda altro.",
+    expired="Questo pulsante è scaduto. Chiedimi di mostrarti di nuovo il meme.",
+    busy="Sto ancora preparando la risposta. Riprova tra poco.",
     help=(
         "🔍 Descrivimi la scena, dimmi il nome del meme o raccontami cosa ti è successo. "
-        "Se ti mostro più proposte, puoi dirmi «usa il secondo».\n\n"
+        "Tocca un numero o scrivimi «usa il secondo».\n\n"
         "✍️ Dimmi cosa scrivere o lascia a me la battuta. "
         "Puoi chiedermi modifiche anche dopo, per esempio «accorcia l’ultima frase».\n\n"
         "📸 Mandami una foto o un album. Scrivi le istruzioni nella didascalia o nel messaggio successivo.\n\n"

@@ -5,12 +5,13 @@ from collections import defaultdict
 from contextlib import asynccontextmanager, suppress
 
 from telegram import BotCommand, BotCommandScopeAllPrivateChats, InputMediaPhoto, Update
-from telegram.constants import ChatAction, MessageLimit
+from telegram.constants import ChatAction, ChatType, MessageLimit
 from telegram.error import BadRequest, TelegramError
-from telegram.ext import Application, MessageHandler, filters
+from telegram.ext import Application, CallbackQueryHandler, MessageHandler, filters
 
+from . import keyboards
 from .agent import Turn, ask
-from .chats import MAX_PHOTOS, MAX_TURNS, Chat, DailyLimit
+from .chats import MAX_PHOTOS, MAX_TURNS, Chat, Choices, DailyLimit
 from .messages import EN, IT, messages_for
 from .photos import Photo
 
@@ -103,7 +104,35 @@ class Bot:
             return
         else:
             reply = ui.unknown_command
-        await out.send_message(reply)
+        await out.send_message(reply, reply_markup=keyboards.welcome(ui) if name == "start" else None)
+
+    async def callback(self, update, context):
+        query = update.callback_query
+        out, user = update.effective_chat, update.effective_user
+        ui = _messages(update)
+        if (not out or out.type != ChatType.PRIVATE or out.id != user.id
+                or not self.config.allows(user.id, user.username)):
+            await query.answer(ui.expired)
+            return
+        if query.data in ("help", "examples"):
+            await query.answer()
+            reply = ui.examples if query.data == "examples" else ui.help.format(turns=MAX_TURNS, photos=MAX_PHOTOS)
+            await out.send_message(reply)
+            return
+        chat = self.chats[out.id]
+        if chat.lock.locked():
+            await query.answer(ui.busy)
+            return
+        async with chat.lock:
+            panel = chat.panels.get(query.message.message_id)
+            if isinstance(panel, Choices):
+                for i, (slug, name) in enumerate(panel.templates, 1):
+                    if query.data == f"pick:{i}":
+                        await query.answer()
+                        chat.pending = ui.selection_context.format(slug=slug)
+                        await out.send_message(ui.selected.format(name=name))
+                        return
+            await query.answer(ui.expired)
 
     async def unsupported(self, update, context):
         if await self._allowed(update):
@@ -161,6 +190,8 @@ class Bot:
         if not text:
             await out.send_message(ui.got_photo)
             return
+        if chat.pending:
+            text = f"{chat.pending}\n{text}"
         self.limit.take(user)
         turn = Turn(photos=dict(chat.photos))
         async with typing(out):
@@ -169,6 +200,7 @@ class Bot:
                 chat.remember(new)
             except Exception:
                 log.exception("The agent failed")
+                turn.outbox = [p for p in turn.outbox if not p.slug]
                 if not turn.outbox:
                     self.limit.refund(user)
                 reply = ui.failed
@@ -177,13 +209,23 @@ class Bot:
                 if remaining in (1, 5) and remaining < self.limit.limit:
                     reply = f"{reply.strip()}\n\n{ui.low_quota.format(remaining=remaining)}"
         # Also after a failure: a meme made before it is still good.
+        panel = None
         if previews := [p for p in turn.outbox if p.slug]:
             await send_previews(out, previews)
+            panel = Choices(tuple((p.slug, p.caption) for p in previews))
+            if not reply.strip():
+                reply = "\n".join(f"{i}. {p.caption}" for i, p in enumerate(previews, 1))
         for picture in turn.outbox:
             if not picture.slug:
                 await out.send_photo(picture.data)
-        for start in range(0, len(reply.strip()), MessageLimit.MAX_TEXT_LENGTH):
-            await out.send_message(reply.strip()[start:start + MessageLimit.MAX_TEXT_LENGTH])
+        reply = reply.strip()
+        size = MessageLimit.MAX_TEXT_LENGTH
+        for start in range(0, len(reply), size):
+            last = start + size >= len(reply)
+            markup = keyboards.templates(ui, panel) if panel and last else None
+            sent = await out.send_message(reply[start:start + size], reply_markup=markup)
+            if markup:
+                chat.add_panel(sent.message_id, panel)
 
 
 def build_application(config, agent, builder=None):
@@ -192,6 +234,7 @@ def build_application(config, agent, builder=None):
     app = builder.token(config.telegram_token).concurrent_updates(True).build()
     bot = Bot(config, agent)
     private = filters.ChatType.PRIVATE & filters.UpdateType.MESSAGE
+    app.add_handler(CallbackQueryHandler(bot.callback))
     app.add_handler(MessageHandler(private & filters.COMMAND, bot.command))
     app.add_handler(MessageHandler(private & (filters.TEXT | filters.PHOTO | filters.Document.IMAGE), bot.message))
     app.add_handler(MessageHandler(private, bot.unsupported))
@@ -205,7 +248,7 @@ async def run(config, agent):
     async with app:
         await register_commands(app.bot)
         await app.start()
-        await app.updater.start_polling(allowed_updates=[Update.MESSAGE])
+        await app.updater.start_polling(allowed_updates=[Update.MESSAGE, Update.CALLBACK_QUERY])
         log.info("@%s is running. Stop it with Ctrl+C.", app.bot.username)
         try:
             await asyncio.Event().wait()
