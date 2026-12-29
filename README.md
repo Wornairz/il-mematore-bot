@@ -112,6 +112,7 @@ The bot works in private chats only. Its interface follows the Telegram language
 | `bot/model.py` | the model of the provider you chose |
 | `bot/chats.py` | what is remembered of each chat |
 | `bot/photos.py` | the photos sent in chat |
+| `bot/progress.py` | a silent status message after three seconds, updated as work progresses and removed on completion |
 | `bot/config.py` | the settings |
 
 The model never handles files or addresses: it names the photos of the chat (`photo:1`), and the bot puts their content into the call to the server. Anything else it tries to pass as a picture is refused, so that nobody can make the server read a file of the computer it runs on.

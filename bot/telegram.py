@@ -2,10 +2,10 @@
 import asyncio
 import logging
 from collections import defaultdict
-from contextlib import asynccontextmanager, suppress
+from contextlib import suppress
 
 from telegram import BotCommand, BotCommandScopeAllPrivateChats, InputMediaPhoto, Update
-from telegram.constants import ChatAction, ChatType, MessageLimit
+from telegram.constants import ChatType, MessageLimit
 from telegram.error import BadRequest, TelegramError
 from telegram.ext import Application, CallbackQueryHandler, MessageHandler, filters
 
@@ -14,6 +14,7 @@ from .agent import MAX_SHOWN, Turn, ask, random_picture, template_picture
 from .chats import MAX_PHOTOS, MAX_TURNS, Chat, Choices, DailyLimit, Meme
 from .messages import EN, IT, messages_for
 from .photos import Photo
+from .progress import progress
 
 log = logging.getLogger(__name__)
 
@@ -51,22 +52,6 @@ async def send_album(out, photos):
             log.warning("Telegram rejected the album, sending individual previews", exc_info=True)
     for data, caption in photos:
         await out.send_photo(data, caption=caption)
-
-
-@asynccontextmanager
-async def typing(chat):
-    """Shows "typing..." while the answer is being prepared."""
-    async def keep():
-        while True:
-            with suppress(Exception):   # only a hint: never worth losing the answer for
-                await chat.send_action(ChatAction.TYPING)
-            await asyncio.sleep(4)
-
-    task = asyncio.create_task(keep())
-    try:
-        yield
-    finally:
-        task.cancel()
 
 
 async def send_reply(out, chat, ui, reply, previews=(), remaining=()):
@@ -186,7 +171,7 @@ class Bot:
 
     async def _random(self, out, chat, ui):
         try:
-            async with typing(out):
+            async with progress(out, ui):
                 picture = await random_picture(self.server, chat.last_random)
         except Exception:
             log.exception("Random template lookup failed")
@@ -212,7 +197,7 @@ class Bot:
             return
         if query.data == "more" and panel.remaining:
             await query.answer()
-            async with typing(out):
+            async with progress(out, ui):
                 pictures = [await template_picture(self.server, slug) for slug in panel.remaining[:MAX_SHOWN]]
             await send_reply(out, chat, ui, "", pictures, panel.remaining[MAX_SHOWN:])
             chat.pending = ui.page_context.format(slugs=", ".join(p.slug for p in pictures))
@@ -320,7 +305,7 @@ class Bot:
             await out.send_message(ui.limit_reached)
             return
         turn = Turn(photos=dict(chat.photos))
-        async with typing(out):
+        async with progress(out, ui, turn):
             try:
                 reply, new = await ask(self.agent, text, turn, chat.unseen, chat.history)
                 chat.remember(new)

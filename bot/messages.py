@@ -50,6 +50,9 @@ class Messages:
     too_big: str
     limit_reached: str
     failed: str
+    working: str
+    searching: str
+    rendering: str
 
 
 EN = Messages(
@@ -130,6 +133,9 @@ EN = Messages(
     too_big="That picture is bigger than 20 MB.",
     limit_reached="You reached today's limit. Check /limits to see when it resets.",
     failed="Sorry, something went wrong. Try again in a moment.",
+    working="💭 Thinking about your request…",
+    searching="🔍 Looking for the right template…",
+    rendering="🎨 Preparing your meme…",
 )
 
 IT = Messages(
@@ -210,6 +216,9 @@ IT = Messages(
     too_big="Questa immagine supera i 20 MB.",
     limit_reached="Hai raggiunto il limite di oggi. Controlla /limits per sapere quando si rinnova.",
     failed="Qualcosa è andato storto. Riprova tra poco.",
+    working="💭 Sto pensando alla tua richiesta…",
+    searching="🔍 Sto cercando il template giusto…",
+    rendering="🎨 Sto preparando il tuo meme…",
 )
 
 

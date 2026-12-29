@@ -62,6 +62,7 @@ class Picture:
 class Turn:
     """One request: the photos that can be used, the images to send back and what was done."""
     photos: dict[str, Photo] = field(default_factory=dict)
+    stage: str = "start"
     outbox: list[Picture] = field(default_factory=list)
     actions: list[str] = field(default_factory=list)   # for the following requests
     searches: list[dict[str, str]] = field(default_factory=list)   # what each one found: slug -> name, best first
@@ -104,11 +105,13 @@ def _data_uri(turn, label):
 async def _call_server(ctx: RunContext[Turn], call_tool, name, args):
     """Sits between the model and the server: puts the photos in and takes the finished meme out."""
     if name == "search_memes":
+        ctx.deps.stage = "search"
         result = await call_tool(name, args)
         ctx.deps.searches.append(_templates(result))
         return result
     if name != "render_meme":
         return await call_tool(name, args)
+    ctx.deps.stage = "render"
     args = {k: v for k, v in args.items() if k in RENDER_ARGUMENTS}
     asked = json.dumps(args, ensure_ascii=False)   # with the labels of the photos, not their content
     if "images" in args:
@@ -212,6 +215,7 @@ def build_agent(model, server):
         if not reply.strip():
             turn.outbox = turn.outbox[:MAX_SHOWN]
             return reply
+        turn.stage = "search"
         found = {slug: name for search in turn.searches for slug, name in search.items()}
         try:   # models also propose memes they know, without searching: look for what the reply talks about
             for slug, name in _templates(await server.direct_call_tool("search_memes",
@@ -242,6 +246,7 @@ def build_agent(model, server):
         Args:
             slugs: At most 3 templates returned by search_memes, best first.
         """
+        ctx.deps.stage = "search"
         pictures = [await template_picture(server, slug) for slug in slugs[:MAX_SHOWN]]
         ctx.deps.outbox.extend(pictures)
         return "The user will see the pictures with your reply."
