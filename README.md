@@ -68,13 +68,15 @@ With a paid provider every request is charged to your account, and anybody who f
 
 Only in memory, until it is restarted: the last 6 requests and 8 photos of each chat. Photos are never written to disk. To understand a request, the text and a small copy of the photos are sent to the model's API.
 
-The bot works in private chats only.
+The bot works in private chats only. Its interface follows the Telegram language
+(Italian or English, with English as the fallback). The model replies in the language you write in.
 
 ## Code
 
 | File | What it does |
 |---|---|
 | `bot/telegram.py` | messages, photos, albums, who can use it |
+| `bot/messages.py` | translations of the Telegram interface |
 | `bot/agent.py` | the instructions of the model and the server's tools |
 | `bot/model.py` | the model of the provider you chose |
 | `bot/chats.py` | what is remembered of each chat |

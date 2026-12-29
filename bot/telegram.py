@@ -10,6 +10,7 @@ from telegram.ext import Application, CommandHandler, MessageHandler, filters
 
 from .agent import Turn, ask
 from .chats import Chat, DailyLimit
+from .messages import messages_for
 from .photos import Photo
 
 log = logging.getLogger(__name__)
@@ -17,14 +18,9 @@ log = logging.getLogger(__name__)
 MAX_DOWNLOAD = 20 * 1024 * 1024   # the most a bot can download from Telegram
 ALBUM_WAIT = 1.5                  # the photos of an album arrive one message at a time
 
-HELLO = ("Hi! Tell me which meme you are looking for, or what to write on it. "
-         "You can send photos too, to put them in the meme.")
-GOT_PHOTO = "Got it. What should I do with it?"
-TEXT_AND_PHOTOS = "I can only read text and photos."
-BAD_PICTURE = "I can't read that picture. Send it as a photo, not as a file."
-TOO_BIG = "That picture is bigger than 20 MB."
-LIMIT_REACHED = "You reached today's limit. Try again tomorrow."
-FAILED = "Sorry, something went wrong. Try again in a moment."
+
+def _messages(update):
+    return messages_for(update.effective_user.language_code)
 
 
 @asynccontextmanager
@@ -54,16 +50,16 @@ class Bot:
         user = update.effective_user
         if self.config.allows(user.id, user.username):
             return True
-        await update.effective_chat.send_message(f"This bot is private. Your Telegram id is {user.id}.")
+        await update.effective_chat.send_message(_messages(update).private.format(user_id=user.id))
         return False
 
     async def start(self, update, context):
         if await self._allowed(update):
-            await update.effective_chat.send_message(HELLO)
+            await update.effective_chat.send_message(_messages(update).hello)
 
     async def unsupported(self, update, context):
         if await self._allowed(update):
-            await update.effective_chat.send_message(TEXT_AND_PHOTOS)
+            await update.effective_chat.send_message(_messages(update).unsupported)
 
     async def message(self, update, context):
         if not await self._allowed(update):
@@ -86,34 +82,35 @@ class Bot:
                 await self._answer(update, chat, messages)
             except Exception:
                 log.exception("Request failed")
-                await update.effective_chat.send_message(FAILED)
+                await update.effective_chat.send_message(_messages(update).failed)
 
-    async def _add_photo(self, message, chat):
+    async def _add_photo(self, message, chat, ui):
         """Stores the picture of a message, if it has one. Returns what to tell the user when it cannot."""
         file = message.photo[-1] if message.photo else message.document
         if not file:
             return None
         if (file.file_size or 0) > MAX_DOWNLOAD:
-            return TOO_BIG
+            return ui.too_big
         data = bytes(await (await file.get_file()).download_as_bytearray())
         try:
             chat.add_photo(await asyncio.to_thread(Photo.read, data))
         except ValueError:
-            return BAD_PICTURE
+            return ui.bad_picture
         return None
 
     async def _answer(self, update, chat, messages):
         out = update.effective_chat
+        ui = _messages(update)
         for message in messages:
-            if problem := await self._add_photo(message, chat):
+            if problem := await self._add_photo(message, chat, ui):
                 await out.send_message(problem)
                 return
         text = "\n".join(t for m in messages if (t := m.text or m.caption)).strip()
         if not text:
-            await out.send_message(GOT_PHOTO)
+            await out.send_message(ui.got_photo)
             return
         if not self.limit.take(update.effective_user.id):
-            await out.send_message(LIMIT_REACHED)
+            await out.send_message(ui.limit_reached)
             return
         turn = Turn(photos=dict(chat.photos))
         async with typing(out):
@@ -122,7 +119,7 @@ class Bot:
                 chat.remember(new)
             except Exception:
                 log.exception("The agent failed")
-                reply = FAILED
+                reply = ui.failed
         # Also after a failure: a meme made before it is still good.
         for picture in turn.outbox:
             await out.send_photo(picture.data, caption=picture.caption or None)
