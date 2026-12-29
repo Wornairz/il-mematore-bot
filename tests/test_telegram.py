@@ -11,7 +11,7 @@ from telegram.ext import Application
 from telegram.request import BaseRequest
 
 from bot import telegram
-from bot.chats import MAX_PHOTOS, MAX_TURNS, Chat, DailyLimit
+from bot.chats import MAX_PHOTOS, MAX_TURNS, Chat, DailyLimit, Meme
 from bot.config import Config
 from bot.messages import EN, IT, messages_for
 from conftest import jpeg
@@ -282,6 +282,30 @@ def test_long_explanation_is_kept_separate(config, agent, script):
     assert "caption" not in fake.pictures()[0] and fake.texts() == ["a" * 1100]
 
 
+def test_variant_uses_the_right_recipe_once_and_obeys_quota(config, agent, script):
+    config.daily_limit = 2
+    script.steps = [[("render_meme", {"slug": "drake", "texts": ["a", "b"]})], "uno",
+                    [("render_meme", {"slug": "drake", "texts": ["c", "d"]})], "due"]
+    fake, bot = talk(config, agent, [message(1, text="drake", language="it")],
+                     [tap(2, 100, "variant", language="it"), tap(3, 100, "variant", language="it")],
+                     [tap(4, 101, "variant", language="it")])
+    assert fake.keyboards()[0][1] == [{"text": IT.variant_button, "callback_data": "variant"}]
+    assert fake.answers() == [None, IT.busy, None]
+    assert len(fake.pictures()) == 2 and fake.texts() == [IT.limit_reached]
+    recipe = bot.chats[7].panels[100].recipe
+    assert user_content(script.requests[2])[0] == IT.variant_context.format(recipe=recipe)
+    assert json.loads(bot.chats[7].panels[101].recipe)["texts"] == ["c", "d"]
+    assert len(script.requests) == 4 and bot.limit.remaining(7) == 0
+
+
+def test_failed_variant_is_refunded_and_reset_expires_the_button(config, agent, script):
+    script.steps = [[("render_meme", {"slug": "drake"})], "done"]
+    fake, bot = talk(config, agent, [message(1, text="drake")], [tap(2, 100, "variant")],
+                     [command(3, "/reset")], [tap(4, 100, "variant")])
+    assert fake.answers() == [None, EN.expired] and fake.texts() == [EN.failed, EN.reset]
+    assert bot.limit.remaining(7) == config.daily_limit - 1
+
+
 def test_a_photo_alone_waits_for_what_to_do_with_it(config, agent, script, server):
     script.steps = [[("render_meme", {"slug": "drake", "images": ["photo:1"]})], "Fatto"]
     fake, bot = talk(config, agent, [message(1, **photo())], [message(2, text="mettila su drake")])
@@ -370,4 +394,6 @@ def test_old_things_are_forgotten():
     assert list(chat.photos)[0] == "photo:3" and chat.unseen == list(chat.photos)
     for n in range(MAX_TURNS + 1):
         chat.remember([n])
+        chat.add_panel(n, Meme(str(n)))
     assert chat.history == list(range(1, MAX_TURNS + 1)) and chat.unseen == []
+    assert list(chat.panels) == list(range(1, MAX_TURNS + 1))

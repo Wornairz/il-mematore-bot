@@ -13,6 +13,8 @@ class Messages:
     page_context: str
     edit_button: str
     change_button: str
+    variant_button: str
+    variant_context: str
     edit_prompt: str
     change_prompt: str
     edit_context: str
@@ -58,6 +60,9 @@ EN = Messages(
     page_context="The templates now on screen, in order: {slugs}.",
     edit_button="✏️ Edit text",
     change_button="🖼 Change template",
+    variant_button="🔄 Make a variation · 1 request",
+    variant_context="Make a new version of this meme with a different joke on the same topic. "
+                    "Keep the template and photos. Render it now. Original meme: {recipe}",
     edit_prompt="What should I change? Send the new text or tell me which line to rewrite.",
     change_prompt="Which template should I use instead? Name it, describe it or say “you pick”.",
     edit_context="Edit the text on this meme, keeping the template and photos: {recipe}",
@@ -70,7 +75,8 @@ EN = Messages(
         "🔍 Describe a scene, name a meme or tell me what happened. "
         "Tap a number or say “use the second one”.\n\n"
         "✍️ Give me the exact words or let me write the joke. "
-        "You can ask for changes afterwards, like “make the last line shorter”.\n\n"
+        "Use the buttons to edit the text or switch templates. "
+        "Making a variation writes a new joke and uses one request.\n\n"
         "📸 Send a photo or an album. Tell me what to do in the caption or your next message.\n\n"
         "I remember up to {turns} recent exchanges and {photos} photos until I restart.\n\n"
         "/examples — Requests to try\n/limits — Daily allowance\n/reset — Start fresh"
@@ -117,6 +123,9 @@ IT = Messages(
     page_context="I template ora visibili, in ordine: {slugs}.",
     edit_button="✏️ Modifica testo",
     change_button="🖼 Cambia template",
+    variant_button="🔄 Crea variante · 1 richiesta",
+    variant_context="Crea una variante di questo meme con una battuta diversa sullo stesso tema. "
+                    "Mantieni il template e le foto. Generala subito. Meme originale: {recipe}",
     edit_prompt="Cosa vuoi cambiare? Mandami il nuovo testo o dimmi quale frase riscrivere.",
     change_prompt="Quale template usiamo al suo posto? Dimmi il nome, descrivilo o scrivi «scegli tu».",
     edit_context="Modifica il testo di questo meme mantenendo il template e le foto: {recipe}",
@@ -129,7 +138,8 @@ IT = Messages(
         "🔍 Descrivimi la scena, dimmi il nome del meme o raccontami cosa ti è successo. "
         "Tocca un numero o scrivimi «usa il secondo».\n\n"
         "✍️ Dimmi cosa scrivere o lascia a me la battuta. "
-        "Puoi chiedermi modifiche anche dopo, per esempio «accorcia l’ultima frase».\n\n"
+        "Usa i pulsanti per modificare il testo o cambiare template. "
+        "«Crea variante» genera una nuova battuta e usa una richiesta.\n\n"
         "📸 Mandami una foto o un album. Scrivi le istruzioni nella didascalia o nel messaggio successivo.\n\n"
         "Ricordo fino a {turns} scambi e {photos} foto, finché non mi riavviano.\n\n"
         "/examples — Esempi da provare\n/limits — Richieste rimaste\n/reset — Ricomincia da zero"

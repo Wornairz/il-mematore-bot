@@ -21,7 +21,8 @@ def templates(ui, choices):
 
 
 def meme(ui):
-    return InlineKeyboardMarkup([[
-        InlineKeyboardButton(ui.edit_button, callback_data="edit"),
-        InlineKeyboardButton(ui.change_button, callback_data="change"),
-    ]])
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(ui.edit_button, callback_data="edit"),
+         InlineKeyboardButton(ui.change_button, callback_data="change")],
+        [InlineKeyboardButton(ui.variant_button, callback_data="variant")],
+    ])

@@ -175,6 +175,10 @@ class Bot:
         await query.answer(ui.expired)
 
     async def _meme_action(self, query, out, chat, ui, panel):
+        if query.data == "variant":
+            await query.answer()
+            await self._generate(out, query.from_user.id, chat, ui, ui.variant_context.format(recipe=panel.recipe))
+            return
         if query.data == "edit":
             prompt, context = ui.edit_prompt, ui.edit_context
         elif query.data == "change":
@@ -244,7 +248,13 @@ class Bot:
             return
         if chat.pending:
             text = f"{chat.pending}\n{text}"
-        self.limit.take(user)
+        await self._generate(out, user, chat, ui, text)
+
+    async def _generate(self, out, user, chat, ui, text):
+        """One model request, whether started by a message or an inline button."""
+        if not self.limit.take(user):
+            await out.send_message(ui.limit_reached)
+            return
         turn = Turn(photos=dict(chat.photos))
         async with typing(out):
             try:

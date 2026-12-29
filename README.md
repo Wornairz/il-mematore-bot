@@ -28,6 +28,14 @@ The bot registers its private chat menu at startup in English and Italian. You c
 
 Commands, including unknown ones, are handled locally. They work even when you have used all your requests.
 
+## Using the buttons
+
+- Tap **Examples** or **Help** under the welcome message to get started.
+- Browse up to three numbered templates per album. Pick a number and send the text for your meme, or just write “use the second one”. **Show more** loads the next matches from the same search without using a request.
+- On a finished meme, **Edit text** and **Change template** ask what to change. The next message with instructions uses the meme you tapped. **Make a variation** immediately spends one request to try a new joke with the same template and photos.
+
+The last six interactive results in each private chat keep their buttons active. The bot stores template IDs and rendering instructions in memory, without keeping extra copies of the output images. A restart or `/reset` clears the selections and expires those buttons.
+
 ## Setup
 
 1. Install [Il Mematore](https://github.com/Wornairz/il-mematore-server#installation) and start it over HTTP, from its folder:
@@ -95,6 +103,7 @@ The bot works in private chats only. Its interface follows the Telegram language
 |---|---|
 | `bot/telegram.py` | messages, photos, albums, who can use it |
 | `bot/messages.py` | translations of the Telegram interface |
+| `bot/keyboards.py` | inline buttons for help, template selection and edits |
 | `bot/agent.py` | the instructions of the model and the server's tools |
 | `bot/model.py` | the model of the provider you chose |
 | `bot/chats.py` | what is remembered of each chat |
