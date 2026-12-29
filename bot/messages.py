@@ -9,6 +9,8 @@ class Messages:
     examples_button: str
     help_button: str
     use_button: str
+    more_button: str
+    page_context: str
     selected: str
     selection_context: str
     expired: str
@@ -46,6 +48,8 @@ EN = Messages(
     examples_button="💡 Examples",
     help_button="❓ Help",
     use_button="Use this template",
+    more_button="🔄 Show more",
+    page_context="The templates now on screen, in order: {slugs}.",
     selected="You picked {name}. What should I write on it? You can also ask me to come up with the joke.",
     selection_context="Selected template: {slug}. Use it unless I ask for something else.",
     expired="This button has expired. Ask me to show the meme again.",
@@ -97,6 +101,8 @@ IT = Messages(
     examples_button="💡 Esempi",
     help_button="❓ Guida",
     use_button="Usa questo template",
+    more_button="🔄 Mostramene altri",
+    page_context="I template ora visibili, in ordine: {slugs}.",
     selected="Hai scelto {name}. Cosa ci scriviamo? Puoi anche lasciarmi inventare la battuta.",
     selection_context="Template selezionato: {slug}. Usalo a meno che non ti chieda altro.",
     expired="Questo pulsante è scaduto. Chiedimi di mostrarti di nuovo il meme.",

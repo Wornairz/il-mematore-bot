@@ -36,7 +36,7 @@ async def main():
         raise SystemExit(f"The Il Mematore server at {config.server_url} does not answer: {e}\n"
                          "Is it running? Start it with: python -m mematore.server --http") from None
     async with server:
-        await run(config, agent)
+        await run(config, agent, server)
 
 
 with suppress(KeyboardInterrupt):

@@ -165,15 +165,16 @@ def _for_the_model(ctx, tools):
     return out
 
 
+async def template_picture(server, slug):
+    result = await server.direct_call_tool("get_template", {"slug": slug})
+    info = next((p for p in _parts(result) if isinstance(p, dict)), {})
+    return Picture(_image(result), info.get("name", slug), slug)
+
+
 def build_agent(model, server):
     """The agent on a model (see bot.model) and a server toolset."""
     agent = Agent(model, deps_type=Turn, instructions=INSTRUCTIONS, retries=3, model_settings=MODEL_SETTINGS,
                   toolsets=[server.filtered(lambda ctx, tool: tool.name in SERVER_TOOLS).prepared(_for_the_model)])
-
-    async def picture(slug):
-        result = await server.direct_call_tool("get_template", {"slug": slug})
-        info = next((p for p in _parts(result) if isinstance(p, dict)), {})
-        return Picture(_image(result), info.get("name", slug), slug)
 
     @agent.output_validator
     async def show_what_is_proposed(ctx: RunContext[Turn], reply: str) -> str:
@@ -201,12 +202,14 @@ def build_agent(model, server):
         wanted = named or ([] if shown or not turn.searches else list(turn.searches[-1]))
         for slug in [s for s in wanted if s not in shown][:max(MAX_SHOWN - len(shown), 0)]:
             try:
-                turn.outbox.append(await picture(slug))
+                turn.outbox.append(await template_picture(server, slug))
             except Exception:   # a picture is never worth losing the reply for
                 log.exception("Could not get the picture of %s", slug)
         # As in the reply, so that "the second one" means the same to the user and to the model.
         turn.outbox.sort(key=lambda p: named.index(p.slug) if p.slug in named else len(named))
         turn.outbox = turn.outbox[:MAX_SHOWN]
+        if turn.outbox and not turn.searches:
+            turn.searches.append(found)
         return reply
 
     @agent.tool
@@ -216,7 +219,7 @@ def build_agent(model, server):
         Args:
             slugs: At most 3 templates returned by search_memes, best first.
         """
-        pictures = [await picture(slug) for slug in slugs[:MAX_SHOWN]]
+        pictures = [await template_picture(server, slug) for slug in slugs[:MAX_SHOWN]]
         ctx.deps.outbox.extend(pictures)
         return "The user will see the pictures with your reply."
 

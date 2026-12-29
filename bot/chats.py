@@ -10,6 +10,7 @@ MAX_TURNS = 6   # older requests are forgotten: every turn kept is paid again at
 @dataclass(frozen=True)
 class Choices:
     templates: tuple[tuple[str, str], ...]   # (slug, name) in the order shown
+    remaining: tuple[str, ...] = ()
 
 
 class Chat:

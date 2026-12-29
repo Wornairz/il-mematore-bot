@@ -92,12 +92,13 @@ def tap(n, message_id, data, **kwargs):
                                               "chat_instance": "chat", "data": data}}
 
 
-def talk(config, agent, *batches):
+def talk(config, agent, *batches, server=None):
     """Delivers the updates: those of one batch arrive together. Returns the fake Telegram and the bot."""
     fake = FakeTelegram()
 
     async def run():
-        app = telegram.build_application(config, agent, Application.builder().request(fake).get_updates_request(fake))
+        builder = Application.builder().request(fake).get_updates_request(fake)
+        app = telegram.build_application(config, agent, builder, server=server)
         async with app:
             for batch in batches:
                 updates = [Update.de_json(u, app.bot) for u in batch]
@@ -237,6 +238,19 @@ def test_single_preview_is_a_photo(config, agent, script):
     script.steps = ["Drake"]
     fake, _ = talk(config, agent, [message(1, text="show me drake")])
     assert fake.pictures()[0]["caption"] == "1. Drake"
+
+
+def test_more_pages_through_unseen_results_without_model_or_quota(config, agent, script, toolset):
+    config.daily_limit = 1
+    script.steps = [[("search_memes", {"query": "dogs"})], "Drake and Doge"]
+    fake, bot = talk(config, agent, [message(1, language="it", text="cani")],
+                     [tap(2, 102, "more", language="it")], [tap(3, 102, "more")], server=toolset)
+    assert fake.answers() == [None, EN.expired]
+    assert fake.keyboards()[0][1] == [{"text": IT.more_button, "callback_data": "more"}]
+    assert len(fake.keyboards()[1]) == 1
+    assert fake.texts()[-1] == "1. Buff Doge vs. Cheems\n2. Who Would Win?\n3. Two Buttons"
+    assert "buff-doge-vs-cheems, who-would-win, two-buttons" in bot.chats[7].pending
+    assert len(script.requests) == 2 and bot.limit.remaining(7) == 0
 
 
 def test_a_request_gets_the_meme_and_the_reply(config, agent, script):

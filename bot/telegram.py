@@ -10,7 +10,7 @@ from telegram.error import BadRequest, TelegramError
 from telegram.ext import Application, CallbackQueryHandler, MessageHandler, filters
 
 from . import keyboards
-from .agent import Turn, ask
+from .agent import MAX_SHOWN, Turn, ask, template_picture
 from .chats import MAX_PHOTOS, MAX_TURNS, Chat, Choices, DailyLimit
 from .messages import EN, IT, messages_for
 from .photos import Photo
@@ -65,9 +65,26 @@ async def typing(chat):
         task.cancel()
 
 
+async def send_reply(out, chat, ui, reply, previews=(), remaining=()):
+    panel = None
+    if previews:
+        await send_previews(out, previews)
+        panel = Choices(tuple((p.slug, p.caption) for p in previews), remaining)
+        if not reply.strip():
+            reply = "\n".join(f"{i}. {p.caption}" for i, p in enumerate(previews, 1))
+    reply = reply.strip()
+    size = MessageLimit.MAX_TEXT_LENGTH
+    for start in range(0, len(reply), size):
+        last = start + size >= len(reply)
+        markup = keyboards.templates(ui, panel) if panel and last else None
+        sent = await out.send_message(reply[start:start + size], reply_markup=markup)
+        if markup:
+            chat.add_panel(sent.message_id, panel)
+
+
 class Bot:
-    def __init__(self, config, agent):
-        self.config, self.agent = config, agent
+    def __init__(self, config, agent, server):
+        self.config, self.agent, self.server = config, agent, server
         self.chats = defaultdict(Chat)
         self.limit = DailyLimit(config.daily_limit)
         self.albums = {}   # (chat, album) -> its messages so far
@@ -126,6 +143,22 @@ class Bot:
         async with chat.lock:
             panel = chat.panels.get(query.message.message_id)
             if isinstance(panel, Choices):
+                if query.data == "more" and panel.remaining:
+                    await query.answer()
+                    try:
+                        async with typing(out):
+                            pictures = [await template_picture(self.server, slug) for slug in panel.remaining[:MAX_SHOWN]]
+                        await send_reply(out, chat, ui, "", pictures, panel.remaining[MAX_SHOWN:])
+                        chat.pending = ui.page_context.format(slugs=", ".join(p.slug for p in pictures))
+                        previous = Choices(panel.templates)
+                        if query.message.message_id in chat.panels:
+                            chat.panels[query.message.message_id] = previous
+                        with suppress(TelegramError):
+                            await query.edit_message_reply_markup(reply_markup=keyboards.templates(ui, previous))
+                    except Exception:
+                        log.exception("Could not load more templates")
+                        await out.send_message(ui.failed)
+                    return
                 for i, (slug, name) in enumerate(panel.templates, 1):
                     if query.data == f"pick:{i}":
                         await query.answer()
@@ -209,30 +242,22 @@ class Bot:
                 if remaining in (1, 5) and remaining < self.limit.limit:
                     reply = f"{reply.strip()}\n\n{ui.low_quota.format(remaining=remaining)}"
         # Also after a failure: a meme made before it is still good.
-        panel = None
-        if previews := [p for p in turn.outbox if p.slug]:
-            await send_previews(out, previews)
-            panel = Choices(tuple((p.slug, p.caption) for p in previews))
-            if not reply.strip():
-                reply = "\n".join(f"{i}. {p.caption}" for i, p in enumerate(previews, 1))
         for picture in turn.outbox:
             if not picture.slug:
                 await out.send_photo(picture.data)
-        reply = reply.strip()
-        size = MessageLimit.MAX_TEXT_LENGTH
-        for start in range(0, len(reply), size):
-            last = start + size >= len(reply)
-            markup = keyboards.templates(ui, panel) if panel and last else None
-            sent = await out.send_message(reply[start:start + size], reply_markup=markup)
-            if markup:
-                chat.add_panel(sent.message_id, panel)
+        previews = [p for p in turn.outbox if p.slug]
+        alternatives = ()
+        if previews and self.server and turn.searches:
+            shown = {p.slug for p in previews}
+            alternatives = tuple(slug for slug in turn.searches[-1] if slug not in shown)
+        await send_reply(out, chat, ui, reply, previews, alternatives)
 
 
-def build_application(config, agent, builder=None):
+def build_application(config, agent, builder=None, *, server=None):
     builder = builder or Application.builder()
     # Concurrent, so that one slow request does not stop the other chats.
     app = builder.token(config.telegram_token).concurrent_updates(True).build()
-    bot = Bot(config, agent)
+    bot = Bot(config, agent, server)
     private = filters.ChatType.PRIVATE & filters.UpdateType.MESSAGE
     app.add_handler(CallbackQueryHandler(bot.callback))
     app.add_handler(MessageHandler(private & filters.COMMAND, bot.command))
@@ -242,9 +267,9 @@ def build_application(config, agent, builder=None):
     return app
 
 
-async def run(config, agent):
+async def run(config, agent, server):
     """Receives messages until interrupted."""
-    app = build_application(config, agent)
+    app = build_application(config, agent, server=server)
     async with app:
         await register_commands(app.bot)
         await app.start()
