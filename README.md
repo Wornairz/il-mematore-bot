@@ -27,6 +27,7 @@ The bot registers its private chat menu at startup in English and Italian. You c
 | `/photos` | Shows numbered previews of the last 8 uploads. Forgetting them removes their previews from model history and expires memes that used them, while keeping text history |
 | `/reset` | Forgets the conversation and photos in this chat. Telegram messages and the daily counter stay unchanged |
 | `/limits` | Shows how many requests you have left and when the allowance resets |
+| `/privacy` | Explains what the bot keeps, what goes to other services and how to clear the conversation |
 
 Commands never call the language model and work even when you have used all your requests. Only `/random` needs the template server.
 
@@ -96,7 +97,7 @@ The bot warns you at 5 and 1 requests left. The counter resets at midnight on th
 
 ## What it keeps
 
-Only in memory, until it is restarted: the last 6 requests and 8 photos of each chat. Photos are never written to disk. To understand a request, the text and a small copy of the photos are sent to the model's API.
+In memory, the bot keeps the last 6 exchanges, 8 uploaded photos and 6 interactive results per chat, including the rendered JPEGs. Telegram delivers messages and photos. The model receives text, recent history and photo previews. The meme server receives searches and the render inputs, including any photos used. Clearing local memory does not remove Telegram messages or data already sent to these services.
 
 The bot works in private chats only. Its interface follows the Telegram language
 (Italian or English, with English as the fallback). The model replies in the language you write in.

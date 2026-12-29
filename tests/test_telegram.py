@@ -141,8 +141,15 @@ def test_private_command_menus():
         assert params.get("language_code") == language
         assert params["scope"] == {"type": "all_private_chats"}
         assert [c["command"] for c in params["commands"]] == [
-            "start", "help", "examples", "random", "photos", "reset", "limits"]
+            "start", "help", "examples", "random", "photos", "reset", "limits", "privacy"]
         assert [c["description"] for c in params["commands"]] == list(ui.commands.values())
+
+
+@pytest.mark.parametrize("language, ui", [("it", IT), ("en", EN)])
+def test_privacy_explains_the_configured_memory_without_using_the_model(language, ui):
+    fake, bot = talk(Config("123:test", daily_limit=0), None, [command(1, "/privacy", language=language)])
+    assert fake.texts() == [ui.privacy.format(turns=MAX_TURNS, photos=MAX_PHOTOS)]
+    assert not bot.chats
 
 
 def test_random_browsing_is_free_and_invent_uses_the_tapped_template(config, agent, script, toolset):

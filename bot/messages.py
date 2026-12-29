@@ -33,6 +33,7 @@ class Messages:
     examples: str
     reset: str
     limits: str
+    privacy: str
     low_quota: str
     unknown_command: str
     private: str
@@ -64,6 +65,7 @@ EN = Messages(
         "photos": "View or forget your photos",
         "reset": "Forget this conversation and its photos",
         "limits": "Check today's remaining requests",
+        "privacy": "How the bot handles messages and photos",
     },
     hello=(
         "👋 Hi, I'm Il Mematore! Tell me what you have in mind.\n\n"
@@ -104,7 +106,19 @@ EN = Messages(
         "Making a variation writes a new joke and uses one request.\n\n"
         "📸 Send a photo or an album. Add instructions now or later. Use /photos to review or forget them.\n\n"
         "I remember up to {turns} recent exchanges and {photos} photos until I restart.\n\n"
-        "/random — Surprise me\n/examples — Requests to try\n/limits — Daily allowance\n/reset — Start fresh"
+        "/random — Surprise me\n/examples — Requests to try\n/limits — Daily allowance\n/reset — Start fresh\n"
+        "/privacy — How your data is used"
+    ),
+    privacy=(
+        "🔒 Your data in Il Mematore\n\n"
+        "Telegram delivers your messages and photos. I use your Telegram ID and username to check access "
+        "and your ID to count daily requests.\n\n"
+        "When you send a request, the language model receives your text, recent context and photo previews. "
+        "The meme server receives search terms, text and photos used to create the meme.\n\n"
+        "I keep up to {turns} exchanges, {photos} uploaded photos and {turns} interactive results "
+        "including downloadable files in memory until they are replaced, cleared or the bot restarts.\n\n"
+        "Use /photos to forget uploads and related files or /reset to clear the conversation. "
+        "Neither action resets your daily count or deletes Telegram messages or data already sent to other services."
     ),
     examples=(
         "💡 Try one of these messages\n\n"
@@ -147,6 +161,7 @@ IT = Messages(
         "photos": "Rivedi o dimentica le tue foto",
         "reset": "Dimentica la conversazione e le foto",
         "limits": "Controlla quante richieste ti restano oggi",
+        "privacy": "Come il bot usa messaggi e foto",
     },
     hello=(
         "👋 Ciao, sono Il Mematore! Dimmi che meme hai in mente.\n\n"
@@ -187,7 +202,19 @@ IT = Messages(
         "«Crea variante» genera una nuova battuta e usa una richiesta.\n\n"
         "📸 Mandami una foto o un album. Puoi darmi le istruzioni anche dopo. Usa /photos per gestire le foto.\n\n"
         "Ricordo fino a {turns} scambi e {photos} foto, finché non mi riavviano.\n\n"
-        "/random — Sorprendimi\n/examples — Esempi da provare\n/limits — Richieste rimaste\n/reset — Ricomincia da zero"
+        "/random — Sorprendimi\n/examples — Esempi da provare\n/limits — Richieste rimaste\n/reset — Ricomincia da zero\n"
+        "/privacy — Come uso i tuoi dati"
+    ),
+    privacy=(
+        "🔒 I tuoi dati su Il Mematore\n\n"
+        "Telegram mi consegna messaggi e foto. Uso il tuo ID Telegram e il nome utente per verificare "
+        "l’accesso e l’ID per contare le richieste giornaliere.\n\n"
+        "Quando mi invii una richiesta, il modello riceve il testo, il contesto recente e le anteprime delle foto. "
+        "Il server dei meme riceve i termini di ricerca, i testi e le foto usate per creare il meme.\n\n"
+        "Tengo in memoria fino a {turns} scambi, {photos} foto caricate e {turns} risultati interattivi "
+        "con i file scaricabili. I dati più recenti sostituiscono i più vecchi. Al riavvio svuoto la memoria.\n\n"
+        "Usa /photos per rimuovere foto e file collegati o /reset per azzerare la conversazione. "
+        "Restano invariati il conteggio giornaliero, i messaggi su Telegram e i dati già inviati agli altri servizi."
     ),
     examples=(
         "💡 Prova a scrivermi così\n\n"
