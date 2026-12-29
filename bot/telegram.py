@@ -10,7 +10,7 @@ from telegram.error import BadRequest, TelegramError
 from telegram.ext import Application, CallbackQueryHandler, MessageHandler, filters
 
 from . import keyboards
-from .agent import MAX_SHOWN, Turn, ask, template_picture
+from .agent import MAX_SHOWN, Turn, ask, random_picture, template_picture
 from .chats import MAX_PHOTOS, MAX_TURNS, Chat, Choices, DailyLimit, Meme
 from .messages import EN, IT, messages_for
 from .photos import Photo
@@ -113,11 +113,14 @@ class Bot:
         elif name == "limits":
             reply = ui.limits.format(remaining=self.limit.remaining(update.effective_user.id),
                                      limit=self.limit.limit, offset=self.limit.reset_offset())
-        elif name == "reset":
+        elif name in ("reset", "random"):
             chat = self.chats[out.id]
             async with chat.lock:
-                chat.reset()
-                await out.send_message(ui.reset)
+                if name == "reset":
+                    chat.reset()
+                    await out.send_message(ui.reset)
+                else:
+                    await self._random(out, chat, ui)
             return
         else:
             reply = ui.unknown_command
@@ -143,7 +146,10 @@ class Bot:
         async with chat.lock:
             panel = chat.panels.get(query.message.message_id)
             try:
-                if isinstance(panel, Choices):
+                if query.data == "random":
+                    await query.answer()
+                    await self._random(out, chat, ui)
+                elif isinstance(panel, Choices):
                     await self._choose(query, out, chat, ui, panel)
                 elif isinstance(panel, Meme):
                     await self._meme_action(query, out, chat, ui, panel)
@@ -153,7 +159,32 @@ class Bot:
                 log.exception("Button action failed")
                 await out.send_message(ui.failed)
 
+    async def _random(self, out, chat, ui):
+        try:
+            async with typing(out):
+                picture = await random_picture(self.server, chat.last_random)
+        except Exception:
+            log.exception("Random template lookup failed")
+            await out.send_message(ui.failed)
+            return
+        if not picture:
+            await out.send_message(ui.no_template)
+            return
+        sent = await out.send_photo(picture.data, caption=picture.caption, reply_markup=keyboards.surprise(ui))
+        chat.add_panel(sent.message_id, Choices(((picture.slug, picture.caption),), surprise=True))
+        chat.last_random = picture.slug
+        chat.pending = ui.page_context.format(slugs=picture.slug)
+
     async def _choose(self, query, out, chat, ui, panel):
+        if panel.surprise and query.data == "another":
+            await query.answer()
+            await self._random(out, chat, ui)
+            return
+        if panel.surprise and query.data == "invent":
+            await query.answer()
+            text = ui.invent_context.format(slug=panel.templates[0][0])
+            await self._generate(out, query.from_user.id, chat, ui, text)
+            return
         if query.data == "more" and panel.remaining:
             await query.answer()
             async with typing(out):

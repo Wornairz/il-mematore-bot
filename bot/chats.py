@@ -11,6 +11,7 @@ MAX_TURNS = 6   # older requests are forgotten: every turn kept is paid again at
 class Choices:
     templates: tuple[tuple[str, str], ...]   # (slug, name) in the order shown
     remaining: tuple[str, ...] = ()
+    surprise: bool = False
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class Chat:
         self.turns = []              # the messages of the last requests
         self.panels: dict[int, Choices | Meme] = {}   # Telegram message ID -> context without image data
         self.pending = ""            # selection to include with the next request
+        self.last_random = ""
         self._count = 0
 
     def add_panel(self, message_id, panel):

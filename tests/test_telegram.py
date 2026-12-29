@@ -137,8 +137,22 @@ def test_private_command_menus():
     for (_, params), (language, ui) in zip(fake.sent, [(None, EN), ("it", IT)]):
         assert params.get("language_code") == language
         assert params["scope"] == {"type": "all_private_chats"}
-        assert [c["command"] for c in params["commands"]] == ["start", "help", "examples", "reset", "limits"]
+        assert [c["command"] for c in params["commands"]] == [
+            "start", "help", "examples", "random", "reset", "limits"]
         assert [c["description"] for c in params["commands"]] == list(ui.commands.values())
+
+
+def test_random_browsing_is_free_and_invent_uses_the_tapped_template(config, agent, script, toolset):
+    config.daily_limit = 1
+    script.steps = ["ok"]
+    fake, bot = talk(config, agent, [command(1, "/random", language="it")], [tap(2, 100, "another")],
+                     [tap(3, 100, "invent", language="it")], [tap(4, 101, "invent")],
+                     [tap(5, 101, "pick:1")], [tap(6, 100, "random")], server=toolset)
+    assert len(fake.pictures()) == 3 and fake.pictures()[0]["caption"] != fake.pictures()[1]["caption"]
+    first = bot.chats[7].panels[100].templates[0][0]
+    assert len(script.requests) == 1 and user_content(script.requests[0]) == [IT.invent_context.format(slug=first)]
+    assert fake.texts() == ["ok", EN.limit_reached, EN.selected.format(name=fake.pictures()[1]["caption"])]
+    assert fake.keyboards()[0][1][0]["text"] == IT.invent_button
 
 
 def test_welcome_shortcuts_work_without_quota():

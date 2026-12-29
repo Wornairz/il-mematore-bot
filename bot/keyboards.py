@@ -6,7 +6,15 @@ def welcome(ui):
     return InlineKeyboardMarkup([[
         InlineKeyboardButton(ui.examples_button, callback_data="examples"),
         InlineKeyboardButton(ui.help_button, callback_data="help"),
-    ]])
+    ], [InlineKeyboardButton(ui.random_button, callback_data="random")]])
+
+
+def surprise(ui):
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(ui.another_button, callback_data="another"),
+         InlineKeyboardButton(ui.use_button, callback_data="pick:1")],
+        [InlineKeyboardButton(ui.invent_button, callback_data="invent")],
+    ])
 
 
 def templates(ui, choices):

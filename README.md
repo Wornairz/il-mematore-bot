@@ -23,10 +23,11 @@ The bot registers its private chat menu at startup in English and Italian. You c
 | `/start` | Shows the welcome message and keeps your current conversation |
 | `/help` | Explains how to find, create and edit memes and use photos |
 | `/examples` | Gives you sample requests to try |
+| `/random` | Picks a random topic, then a template from up to 20 search matches. Browse for free or ask the bot to write a joke for one request |
 | `/reset` | Forgets the conversation and photos in this chat. Telegram messages and the daily counter stay unchanged |
 | `/limits` | Shows how many requests you have left and when the allowance resets |
 
-Commands, including unknown ones, are handled locally. They work even when you have used all your requests.
+Commands never call the language model and work even when you have used all your requests. Only `/random` needs the template server.
 
 ## Using the buttons
 

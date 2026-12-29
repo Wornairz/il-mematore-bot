@@ -9,6 +9,11 @@ class Messages:
     examples_button: str
     help_button: str
     use_button: str
+    random_button: str
+    another_button: str
+    invent_button: str
+    invent_context: str
+    no_template: str
     more_button: str
     page_context: str
     edit_button: str
@@ -43,6 +48,7 @@ EN = Messages(
         "start": "Meet Il Mematore",
         "help": "Learn how to make a meme",
         "examples": "Get ideas for your next meme",
+        "random": "Discover a random template",
         "reset": "Forget this conversation and its photos",
         "limits": "Check today's remaining requests",
     },
@@ -56,6 +62,11 @@ EN = Messages(
     examples_button="💡 Examples",
     help_button="❓ Help",
     use_button="Use this template",
+    random_button="🎲 Surprise me",
+    another_button="🎲 Another one",
+    invent_button="💡 Make one for me · 1 request",
+    invent_context="Make a meme now with template {slug}. Invent a short joke and use only the template.",
+    no_template="No matches this time. Try /random again or describe a meme.",
     more_button="🔄 Show more",
     page_context="The templates now on screen, in order: {slugs}.",
     edit_button="✏️ Edit text",
@@ -79,7 +90,7 @@ EN = Messages(
         "Making a variation writes a new joke and uses one request.\n\n"
         "📸 Send a photo or an album. Tell me what to do in the caption or your next message.\n\n"
         "I remember up to {turns} recent exchanges and {photos} photos until I restart.\n\n"
-        "/examples — Requests to try\n/limits — Daily allowance\n/reset — Start fresh"
+        "/random — Surprise me\n/examples — Requests to try\n/limits — Daily allowance\n/reset — Start fresh"
     ),
     examples=(
         "💡 Try one of these messages\n\n"
@@ -106,6 +117,7 @@ IT = Messages(
         "start": "Scopri Il Mematore",
         "help": "Come si crea un meme",
         "examples": "Trova ispirazione per il tuo prossimo meme",
+        "random": "Scopri un template a caso",
         "reset": "Dimentica la conversazione e le foto",
         "limits": "Controlla quante richieste ti restano oggi",
     },
@@ -119,6 +131,11 @@ IT = Messages(
     examples_button="💡 Esempi",
     help_button="❓ Guida",
     use_button="Usa questo template",
+    random_button="🎲 Sorprendimi",
+    another_button="🎲 Un altro",
+    invent_button="💡 Inventati qualcosa · 1 richiesta",
+    invent_context="Crea subito un meme con il template {slug}. Inventa una battuta breve e usa solo il template.",
+    no_template="Questa volta non ho trovato niente. Riprova con /random o descrivimi un meme.",
     more_button="🔄 Mostramene altri",
     page_context="I template ora visibili, in ordine: {slugs}.",
     edit_button="✏️ Modifica testo",
@@ -142,7 +159,7 @@ IT = Messages(
         "«Crea variante» genera una nuova battuta e usa una richiesta.\n\n"
         "📸 Mandami una foto o un album. Scrivi le istruzioni nella didascalia o nel messaggio successivo.\n\n"
         "Ricordo fino a {turns} scambi e {photos} foto, finché non mi riavviano.\n\n"
-        "/examples — Esempi da provare\n/limits — Richieste rimaste\n/reset — Ricomincia da zero"
+        "/random — Sorprendimi\n/examples — Esempi da provare\n/limits — Richieste rimaste\n/reset — Ricomincia da zero"
     ),
     examples=(
         "💡 Prova a scrivermi così\n\n"

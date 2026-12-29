@@ -2,6 +2,7 @@
 import copy
 import json
 import logging
+import random
 import re
 from dataclasses import dataclass, field, replace
 
@@ -164,6 +165,21 @@ def _for_the_model(ctx, tools):
             tool = replace(tool, parameters_json_schema=schema)
         out.append(tool)
     return out
+
+
+async def random_picture(server, previous=""):
+    """The server exposes semantic search, not a way to enumerate the whole catalog."""
+    topic = random.choice((
+        "awkward silence", "unexpected success", "bad decision", "sleepy cat", "panic",
+        "work meeting", "exam day", "video games", "weekend", "friendship", "growing up",
+        "technology", "surprise", "small victory", "waiting forever", "food", "overthinking",
+        "confused reaction", "two choices", "expectation vs reality", "procrastination",
+    ))
+    matches = _templates(await server.direct_call_tool("search_memes", {"query": topic, "n": 20}))
+    if not matches:
+        return None
+    slug = random.choice([s for s in matches if s != previous] or list(matches))
+    return await template_picture(server, slug)
 
 
 async def template_picture(server, slug):
