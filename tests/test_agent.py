@@ -112,8 +112,15 @@ def test_at_most_three_templates(agent, script):
 
 
 def test_a_finished_meme_comes_alone(agent, script):
-    turn, _ = proposals(agent, script, [("render_meme", {"slug": "drake"})], "Ecco il Drake")
+    turn, _ = proposals(agent, script, [("show_memes", {"slugs": ["drake"]})],
+                        [("render_meme", {"slug": "drake"})], "Ecco il Drake")
     assert [p.slug for p in turn.outbox] == [""]
+
+
+def test_repeated_proposals_share_one_album(agent, script):
+    turn, _ = proposals(agent, script, [("show_memes", {"slugs": ["drake", "doge"]})],
+                        [("show_memes", {"slugs": ["doge", "two-buttons", "who-would-win"]})], "Here")
+    assert [p.slug for p in turn.outbox] == ["drake", "doge", "two-buttons"]
 
 
 def test_templates_proposed_without_a_search_are_shown(agent, script):

@@ -47,6 +47,8 @@ class FakeTelegram(BaseRequest):
         else:
             self.sent.append((name, parameters))
             result = {"message_id": 100, "date": 0, "chat": {"id": 7, "type": "private"}}
+            if name == "sendMediaGroup":
+                result = [dict(result, message_id=100 + i) for i in range(len(parameters["media"]))]
         return 200, json.dumps({"ok": True, "result": result}).encode()
 
     def texts(self):
@@ -172,6 +174,20 @@ def test_language_is_selected_for_each_message():
 def test_localized_access_denied():
     fake, _ = talk(Config("123:test", allowed_users=frozenset({"other"})), None, [message(1, language="it", text="ciao")])
     assert fake.texts() == [IT.private.format(user_id=7)]
+
+
+def test_proposals_are_numbered_in_reply_order(config, agent, script):
+    script.steps = [[("show_memes", {"slugs": ["drake", "doge"]})], "Doge or Drake?"]
+    fake, bot = talk(config, agent, [message(1, text="ideas")])
+    assert [name for name, _ in fake.sent] == ["sendMediaGroup", "sendMessage"]
+    assert [item["caption"] for item in fake.sent[0][1]["media"]] == ["1. Doge", "2. Drake"]
+    assert "doge, drake" in str(bot.chats[7].history)
+
+
+def test_single_preview_is_a_photo(config, agent, script):
+    script.steps = ["Drake"]
+    fake, _ = talk(config, agent, [message(1, text="show me drake")])
+    assert fake.pictures()[0]["caption"] == "1. Drake"
 
 
 def test_a_request_gets_the_meme_and_the_reply(config, agent, script):

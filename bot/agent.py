@@ -180,7 +180,13 @@ def build_agent(model, server):
         """Whoever is proposed a template has to see it. Small models often just write the names, without calling
         show_memes: the bot adds the pictures itself."""
         turn = ctx.deps
-        if not reply.strip() or any(not p.slug for p in turn.outbox):   # a finished meme is the answer
+        if finished := [p for p in turn.outbox if not p.slug]:
+            turn.outbox = finished
+            return reply
+        # A model can call show_memes more than once in the same request.
+        turn.outbox = list({p.slug: p for p in turn.outbox}.values())
+        if not reply.strip():
+            turn.outbox = turn.outbox[:MAX_SHOWN]
             return reply
         found = {slug: name for search in turn.searches for slug, name in search.items()}
         try:   # models also propose memes they know, without searching: look for what the reply talks about
@@ -200,6 +206,7 @@ def build_agent(model, server):
                 log.exception("Could not get the picture of %s", slug)
         # As in the reply, so that "the second one" means the same to the user and to the model.
         turn.outbox.sort(key=lambda p: named.index(p.slug) if p.slug in named else len(named))
+        turn.outbox = turn.outbox[:MAX_SHOWN]
         return reply
 
     @agent.tool

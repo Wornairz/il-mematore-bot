@@ -4,9 +4,9 @@ import logging
 from collections import defaultdict
 from contextlib import asynccontextmanager, suppress
 
-from telegram import BotCommand, BotCommandScopeAllPrivateChats, Update
+from telegram import BotCommand, BotCommandScopeAllPrivateChats, InputMediaPhoto, Update
 from telegram.constants import ChatAction, MessageLimit
-from telegram.error import TelegramError
+from telegram.error import BadRequest, TelegramError
 from telegram.ext import Application, MessageHandler, filters
 
 from .agent import Turn, ask
@@ -32,6 +32,20 @@ async def register_commands(bot):
         except TelegramError:
             # Commands still work by typing them if Telegram cannot update the menu.
             log.exception("Could not register the %s command menu", language or "default")
+
+
+async def send_previews(out, pictures):
+    """Keep the same order and numbers in the album and the conversation."""
+    captions = [f"{i}. {p.caption}" for i, p in enumerate(pictures, 1)]
+    if len(pictures) > 1:
+        media = [InputMediaPhoto(p.data, caption=c) for p, c in zip(pictures, captions)]
+        try:
+            await out.send_media_group(media)
+            return
+        except BadRequest:
+            log.warning("Telegram rejected the album, sending individual previews", exc_info=True)
+    for picture, caption in zip(pictures, captions):
+        await out.send_photo(picture.data, caption=caption)
 
 
 @asynccontextmanager
@@ -163,8 +177,11 @@ class Bot:
                 if remaining in (1, 5) and remaining < self.limit.limit:
                     reply = f"{reply.strip()}\n\n{ui.low_quota.format(remaining=remaining)}"
         # Also after a failure: a meme made before it is still good.
+        if previews := [p for p in turn.outbox if p.slug]:
+            await send_previews(out, previews)
         for picture in turn.outbox:
-            await out.send_photo(picture.data, caption=picture.caption or None)
+            if not picture.slug:
+                await out.send_photo(picture.data)
         for start in range(0, len(reply.strip()), MessageLimit.MAX_TEXT_LENGTH):
             await out.send_message(reply.strip()[start:start + MessageLimit.MAX_TEXT_LENGTH])
 
