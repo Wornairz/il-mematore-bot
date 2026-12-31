@@ -87,7 +87,7 @@ The bot and the server only share that address: they can live in different folde
 
 Any provider that Pydantic AI supports, chosen with `LLM_MODEL`: the libraries of OpenAI (and the APIs compatible with it), Anthropic, Google, Mistral and Groq are installed; for another one add its extra in `requirements.txt`. The model has to handle tool calls and images. A small, cheap one is a good start.
 
-For Cloudflare Workers AI use `cloudflare:@cf/meta/llama-4-scout-17b-16e-instruct` (the Cloudflare model for which Pydantic AI allows both tools and images), with the API token in `LLM_API_KEY` and `https://api.cloudflare.com/client/v4/accounts/<account id>` in `LLM_BASE_URL`. Free plans have their own terms: check that they allow what you do with the bot.
+If you use a free plan, check that its terms allow what you do with the bot.
 
 ## Cost and access
 
