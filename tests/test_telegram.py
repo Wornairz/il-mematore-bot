@@ -280,7 +280,7 @@ def test_single_preview_is_a_photo(config, agent, script):
 
 def test_more_pages_through_unseen_results_without_model_or_quota(config, agent, script, toolset):
     config.daily_limit = 1
-    script.steps = [[("search_memes", {"query": "dogs", "english": "dogs"})], "Drake and Doge"]
+    script.steps = [[("search_memes", {"query": "dogs", "english": "dogs", "language": "it"})], "Drake and Doge"]
     fake, bot = talk(config, agent, [message(1, language="it", text="cani")],
                      [tap(2, 102, "more", language="it")], [tap(3, 102, "more")], server=toolset)
     assert fake.answers() == [None, EN.expired]

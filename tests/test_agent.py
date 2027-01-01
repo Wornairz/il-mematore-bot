@@ -70,7 +70,7 @@ def test_nothing_but_the_photos_of_the_chat_reaches_the_server(agent, script, se
 
 def test_show_memes_sends_the_pictures(agent, script):
     turn = Turn()
-    script.steps = [[("search_memes", {"query": "drake", "english": "drake"})], [("show_memes", {"slugs": ["drake"]})], "Eccolo"]
+    script.steps = [[("search_memes", {"query": "drake", "english": "drake", "language": "it"})], [("show_memes", {"slugs": ["drake"]})], "Eccolo"]
     asyncio.run(ask(agent, "cerca drake", turn))
     assert [p.caption for p in turn.outbox] == ["Drake"]
 
@@ -84,7 +84,7 @@ def test_a_template_that_does_not_exist_is_not_shown(agent, script):
 
 def proposals(agent, script, *steps):
     turn = Turn()
-    script.steps = [[("search_memes", {"query": "x", "english": "x"})], *steps]
+    script.steps = [[("search_memes", {"query": "x", "english": "x", "language": "it"})], *steps]
     _, new = asyncio.run(ask(agent, "cerca", turn))
     return turn, parts(new, UserPromptPart)[0].content[-1]
 
@@ -146,7 +146,7 @@ def test_names_as_models_write_them(reply, slugs):
 
 
 def test_the_server_can_be_restarted_while_the_bot_runs(agent, script, toolset, server):
-    script.steps = [[("search_memes", {"query": "a", "english": "a"})], "ok", [("search_memes", {"query": "b", "english": "b"})], "ok"]
+    script.steps = [[("search_memes", {"query": "a", "english": "a", "language": "it"})], "ok", [("search_memes", {"query": "b", "english": "b", "language": "it"})], "ok"]
 
     async def run():
         async with toolset:

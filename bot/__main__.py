@@ -31,7 +31,7 @@ async def main():
         async with server:
             # Fail now if it does not work, and have the search ready before the first message.
             log.info("The first search can take a few minutes.")
-            await server.direct_call_tool("search_memes", {"query": "drake", "english": "drake", "n": 1})
+            await server.direct_call_tool("search_memes", {"query": "drake", "english": "drake", "language": "", "n": 1})
     except Exception as e:
         raise SystemExit(f"The Il Mematore server at {config.server_url} does not answer: {e}\n"
                          "Is it running? Start it with: python -m mematore.server --http") from None

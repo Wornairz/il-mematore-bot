@@ -27,7 +27,7 @@ def _log(tool, arguments):
 
 
 @mcp.tool()
-def search_memes(query: str, english: str, n: int = 10) -> list[dict]:
+def search_memes(query: str, english: str, language: str, n: int = 10) -> list[dict]:
     _log("search_memes", {"query": query})
     return [{"slug": slug, "name": name, "layouts": {"boxes": ["no", "yes"]}} for slug, name in TEMPLATES.items()]
 

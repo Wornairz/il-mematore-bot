@@ -116,7 +116,7 @@ class Bot:
                 elif name == "photos":
                     await self._photos(out, chat, ui)
                 else:
-                    await self._random(out, chat, ui)
+                    await self._random(out, chat, ui, update.effective_user.language_code)
             return
         else:
             reply = ui.unknown_command
@@ -151,7 +151,7 @@ class Bot:
                     await out.send_message(ui.forgotten)
                 elif query.data == "random":
                     await query.answer()
-                    await self._random(out, chat, ui)
+                    await self._random(out, chat, ui, update.effective_user.language_code)
                 elif isinstance(panel, Choices):
                     await self._choose(query, out, chat, ui, panel)
                 elif isinstance(panel, Meme):
@@ -174,10 +174,10 @@ class Bot:
         sent = await out.send_message(text, reply_markup=keyboards.gallery(ui))
         chat.gallery_id = sent.message_id
 
-    async def _random(self, out, chat, ui):
+    async def _random(self, out, chat, ui, language_code):
         try:
             async with progress(out, ui):
-                picture = await random_picture(self.server, chat.last_random)
+                picture = await random_picture(self.server, chat.last_random, language_code or "")
         except Exception:
             log.exception("Random template lookup failed")
             await out.send_message(ui.failed)
@@ -193,7 +193,7 @@ class Bot:
     async def _choose(self, query, out, chat, ui, panel):
         if panel.surprise and query.data == "another":
             await query.answer()
-            await self._random(out, chat, ui)
+            await self._random(out, chat, ui, query.from_user.language_code)
             return
         if panel.surprise and query.data == "invent":
             await query.answer()
