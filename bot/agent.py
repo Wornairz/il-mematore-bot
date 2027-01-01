@@ -178,7 +178,7 @@ async def random_picture(server, previous=""):
         "technology", "surprise", "small victory", "waiting forever", "food", "overthinking",
         "confused reaction", "two choices", "expectation vs reality", "procrastination",
     ))
-    matches = _templates(await server.direct_call_tool("search_memes", {"query": topic, "n": 20}))
+    matches = _templates(await server.direct_call_tool("search_memes", {"query": topic, "english": topic, "n": 20}))
     if not matches:
         return None
     slug = random.choice([s for s in matches if s != previous] or list(matches))
@@ -219,7 +219,8 @@ def build_agent(model, server):
         found = {slug: name for search in turn.searches for slug, name in search.items()}
         try:   # models also propose memes they know, without searching: look for what the reply talks about
             for slug, name in _templates(await server.direct_call_tool("search_memes",
-                                                                        {"query": reply, "n": 20})).items():
+                                                                        {"query": reply, "english": reply,
+                                                                         "n": 20})).items():
                 found.setdefault(slug, name)
         except Exception:
             log.exception("Could not search what the reply talks about")
